@@ -150,6 +150,7 @@ describe('Simulation transport', () => {
     const sim = createSimulation(content, 'temperate', {
       width: 40,
       height: 20,
+      mt: 100,
       physics: { ...FROZEN_PHYSICS, trailShedPerSecond: 0.5 },
     });
     const initial = sumAll(sim.amounts);
@@ -180,6 +181,7 @@ describe('Simulation transport', () => {
     const sim = createSimulation(content, 'hell', {
       width: 40,
       height: 20,
+      mt: 100,
       physics: FROZEN_PHYSICS,
     });
     const initial = sumAll(sim.amounts);

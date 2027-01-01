@@ -1,4 +1,4 @@
-import { ELEMENT_IDS } from '@arcane/schema';
+import { DOMAIN_CELLS_PER_MT, ELEMENT_IDS } from '@arcane/schema';
 import type { BiomeSpec, ElementId, ElementSpec, SpellEffect, Vec2, WorldSpec } from '@arcane/schema';
 import type { PhysicsParams } from './constants';
 import type { AmbientView, PendingDeposit, SimBody, TailParcel } from './types';
@@ -29,6 +29,7 @@ export interface SimCoreInit {
   world: WorldSpec;
   physics: PhysicsParams;
   caster: Vec2;
+  mt: number;
   ambient: AmbientView;
   ambientTarget: Record<ElementId, number>;
 }
@@ -42,6 +43,7 @@ export class SimCore {
   readonly world: WorldSpec;
   readonly physics: PhysicsParams;
   readonly caster: Vec2;
+  mt: number;
   readonly ambient: AmbientView;
   readonly ambientTarget: Record<ElementId, number>;
   /** Stored canonical total mana: `total[e] = free[e] + bound[e]`. */
@@ -69,6 +71,7 @@ export class SimCore {
     this.world = init.world;
     this.physics = init.physics;
     this.caster = init.caster;
+    this.mt = init.mt;
     this.ambient = init.ambient;
     this.ambientTarget = init.ambientTarget;
 
@@ -84,6 +87,10 @@ export class SimCore {
 
   get cellCount(): number {
     return this.width * this.height;
+  }
+
+  get domainRadius(): number {
+    return DOMAIN_CELLS_PER_MT * this.mt;
   }
 
   reset(): void {

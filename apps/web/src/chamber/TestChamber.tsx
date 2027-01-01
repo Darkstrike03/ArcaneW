@@ -105,6 +105,7 @@ export function TestChamber({ compiled, documentEpoch }: TestChamberProps) {
 
   useEffect(() => {
     mtRef.current = mt;
+    simRef.current?.setMt(mt ?? 0);
     overlayDirtyRef.current = true;
   }, [mt]);
 
@@ -123,7 +124,7 @@ export function TestChamber({ compiled, documentEpoch }: TestChamberProps) {
     if (!canvas) return;
     const renderer = new CanvasRenderer(canvas, { palette, scale: 6 });
     rendererRef.current = renderer;
-    const sim = createSimulation(content, biomeRef.current);
+    const sim = createSimulation(content, biomeRef.current, { mt: mtRef.current ?? 0 });
     simRef.current = sim;
     queueRef.current = [];
     gathersRef.current = [];
@@ -193,7 +194,7 @@ export function TestChamber({ compiled, documentEpoch }: TestChamberProps) {
 
   const resetWorld = useCallback(
     (nextBiome: string) => {
-      const sim = createSimulation(content, nextBiome);
+      const sim = createSimulation(content, nextBiome, { mt: mtRef.current ?? 0 });
       simRef.current = sim;
       queueRef.current = [];
       gathersRef.current = [];

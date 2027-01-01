@@ -5,9 +5,40 @@ import type { SimBody } from '../types';
 
 export function runBodyMotion(core: SimCore): void {
   const dt = core.dt;
+  const gravity = core.world.gravityCellsPerS2;
+  const drag = core.world.body.dragPerSecond;
+  const controlAccel = core.world.domain.controlAccelCellsPerS2;
+  const domainRadius = core.domainRadius;
   const survivors: SimBody[] = [];
+
   for (const body of core.bodies) {
     body.ageMs += dt * 1000;
+
+    const dragAx = -drag * body.velocity.x;
+    const dragAy = -drag * body.velocity.y;
+    let controlAx = 0;
+    let controlAy = 0;
+    if (domainRadius > 0 && body.spawnSpeed > 0) {
+      const dx = body.position.x - core.caster.x;
+      const dy = body.position.y - core.caster.y;
+      if (dx * dx + dy * dy <= domainRadius * domainRadius) {
+        const sustainAx = -dragAx;
+        const sustainAy = -gravity - dragAy;
+        const magnitude = Math.hypot(sustainAx, sustainAy);
+        if (magnitude > controlAccel && magnitude > 0) {
+          const scale = controlAccel / magnitude;
+          controlAx = sustainAx * scale;
+          controlAy = sustainAy * scale;
+        } else {
+          controlAx = sustainAx;
+          controlAy = sustainAy;
+        }
+      }
+    }
+    const ax = dragAx + controlAx;
+    const ay = gravity + dragAy + controlAy;
+    body.velocity.x += ax * dt;
+    body.velocity.y += ay * dt;
     body.position.x += body.velocity.x * dt;
     body.position.y += body.velocity.y * dt;
 

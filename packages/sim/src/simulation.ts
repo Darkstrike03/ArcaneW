@@ -14,10 +14,18 @@ export interface SimulationOptions {
   elements: Record<ElementId, ElementSpec>;
   world: WorldSpec;
   caster?: Vec2;
+  mt?: number;
   dt?: number;
   physics?: Partial<Omit<PhysicsParams, 'elementDiffusionPerTick'>> & {
     elementDiffusionPerTick?: Partial<Record<ElementId, number>>;
   };
+}
+
+function normalizeMt(mt: number): number {
+  if (!Number.isFinite(mt) || mt < 0) {
+    throw new RangeError('Simulation mt must be a finite number >= 0');
+  }
+  return mt;
 }
 
 function resolvePhysics(options: SimulationOptions): PhysicsParams {
@@ -62,6 +70,7 @@ export class Simulation {
       x: Math.floor(width * 0.2),
       y: Math.floor(height / 2),
     };
+    const mt = normalizeMt(options.mt ?? 0);
 
     this.core = new SimCore({
       width,
@@ -72,6 +81,7 @@ export class Simulation {
       world: options.world,
       physics: resolvePhysics(options),
       caster,
+      mt,
       ambient: { density, temperatureK: ambientTemperatureK, mix },
       ambientTarget,
     });
@@ -100,6 +110,15 @@ export class Simulation {
 
   get caster(): Vec2 {
     return this.core.caster;
+  }
+
+  get mt(): number {
+    return this.core.mt;
+  }
+
+  /** Live domain radius in cells: `DOMAIN_CELLS_PER_MT * mt`. */
+  get domainRadius(): number {
+    return this.core.domainRadius;
   }
 
   get physics(): PhysicsParams {
@@ -151,6 +170,10 @@ export class Simulation {
 
   get activePhaseSlots(): readonly PhaseSlot[] {
     return this.phaseEntries.map((entry) => entry.slot);
+  }
+
+  setMt(mt: number): void {
+    this.core.mt = normalizeMt(mt);
   }
 
   reset(): void {
