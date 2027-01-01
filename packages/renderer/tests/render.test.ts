@@ -12,6 +12,7 @@ import {
   drawTowerLayer,
   paletteFromContent,
   renderSimToRGBA,
+  tailFlickerOffset,
   thermalColorForTemperature,
 } from '../src';
 import type { RenderPalette, RenderState } from '../src';
@@ -277,6 +278,82 @@ describe('renderSimToRGBA', () => {
     expect(pixel(buffer, 6, 5, 5)).toEqual([10, 20, 30, 255]);
   });
 
+  it('draws tail parcels with deterministic flicker and temperature tint without mutating state', () => {
+    const makeTailState = (temperatureK: number) => {
+      const state = makeState(16, 8);
+      state.tails = [
+        { id: 4, element: 'Fire', position: { x: 8.5, y: 4.2 }, mass: 0.5, temperatureK },
+      ];
+      state.tailFlickerCells = 0.6;
+      return state;
+    };
+    const positive = Array.from({ length: 100 }, (_, tick) => tick).find(
+      (tick) => tailFlickerOffset(4, tick, 0.6) > 0.05,
+    );
+    const negative = Array.from({ length: 100 }, (_, tick) => tick).find(
+      (tick) => tailFlickerOffset(4, tick, 0.6) < -0.05,
+    );
+    expect(positive).toBeDefined();
+    expect(negative).toBeDefined();
+
+    const neutral = makeTailState(300);
+    neutral.tick = positive;
+    const amountsBefore = ELEMENT_IDS.map((id) => Array.from(neutral.amounts[id]));
+    const temperatureBefore = Array.from(neutral.temperature);
+    const buffer = renderSimToRGBA(neutral, testPalette);
+    const litX = Math.round(8.5 + tailFlickerOffset(4, positive ?? 0, 0.6));
+    const otherX = Math.round(8.5 + tailFlickerOffset(4, negative ?? 0, 0.6));
+    expect(litX).not.toBe(otherX);
+    const lit = pixel(buffer, 16, litX, 4);
+    expect(lit[0]).toBeGreaterThan(200);
+    expect(lit[1]).toBeLessThan(20);
+    expect(lit[2]).toBeLessThan(20);
+    expect(pixel(buffer, 16, otherX, 4)).toEqual([10, 20, 30, 255]);
+    expect(pixel(buffer, 16, litX, 3)).toEqual([10, 20, 30, 255]);
+
+    ELEMENT_IDS.forEach((id, k) => {
+      expect(Array.from(neutral.amounts[id])).toEqual(amountsBefore[k]);
+    });
+    expect(Array.from(neutral.temperature)).toEqual(temperatureBefore);
+    expect(neutral.tick).toBe(positive);
+    expect(neutral.tails).toHaveLength(1);
+
+    neutral.tick = negative;
+    const other = renderSimToRGBA(neutral, testPalette);
+    expect(pixel(other, 16, otherX, 4)[0]).toBeGreaterThan(200);
+    expect(pixel(other, 16, litX, 4)).toEqual([10, 20, 30, 255]);
+    expect(Array.from(other)).not.toEqual(Array.from(buffer));
+
+    const repeated = renderSimToRGBA({ ...neutral, tick: positive }, testPalette);
+    expect(Array.from(repeated)).toEqual(Array.from(buffer));
+
+    const hotState = makeTailState(900);
+    hotState.tick = positive;
+    const hot = pixel(renderSimToRGBA(hotState, testPalette), 16, litX, 4);
+    expect(hot[1]).toBeGreaterThan(lit[1] ?? 0);
+    expect(hot[2]).toBeGreaterThan(lit[2] ?? 0);
+
+    const zeroFlicker = renderSimToRGBA(
+      { ...neutral, tick: positive, tailFlickerCells: 0 },
+      testPalette,
+    );
+    expect(pixel(zeroFlicker, 16, 9, 4)).not.toEqual([10, 20, 30, 255]);
+  });
+
+  it('skips tail flicker that lands outside the grid', () => {
+    const state = makeState(4, 4);
+    const tick = Array.from({ length: 100 }, (_, t) => t).find(
+      (t) => tailFlickerOffset(1, t, 1) < -0.6,
+    );
+    state.tails = [
+      { id: 1, element: 'Fire', position: { x: 0, y: 1 }, mass: 1, temperatureK: 300 },
+    ];
+    state.tick = tick ?? 0;
+    state.tailFlickerCells = 1;
+    const buffer = renderSimToRGBA(state, testPalette);
+    expect(countNonBackground(buffer, testPalette.background)).toBe(0);
+  });
+
   it('rejects malformed states and output buffers', () => {
     const state = makeState(2, 2);
     expect(() => renderSimToRGBA(state, testPalette, new Uint8ClampedArray(4))).toThrow(RangeError);
@@ -435,6 +512,24 @@ describe('gather plan and layer', () => {
   });
 });
 
+describe('tailFlickerOffset', () => {
+  it('is deterministic, bounded by the flicker width, and varies across parcels and ticks', () => {
+    const offsets = new Set<number>();
+    for (let id = 1; id <= 8; id += 1) {
+      for (let tick = 0; tick < 12; tick += 1) {
+        const offset = tailFlickerOffset(id, tick, 0.6);
+        expect(Math.abs(offset)).toBeLessThanOrEqual(0.6);
+        expect(tailFlickerOffset(id, tick, 0.6)).toBe(offset);
+        offsets.add(Math.round(offset * 1e6));
+      }
+    }
+    expect(offsets.size).toBeGreaterThan(10);
+    expect(tailFlickerOffset(3, 7, 0)).toBe(0);
+    expect(Math.abs(tailFlickerOffset(3, 7, 2))).toBeLessThanOrEqual(2);
+    expect(tailFlickerOffset(3, 7, 2)).not.toBe(tailFlickerOffset(3, 7, 1));
+  });
+});
+
 describe('Simulation rendering integration', () => {
   it('renders a live Simulation with a black chamber and a visible spawned body', () => {
     const sim = createSimulation(content, 'temperate', { width: 40, height: 20 });
@@ -462,5 +557,50 @@ describe('Simulation rendering integration', () => {
     expect(pixel(after, 40, wx, wy)[0]).toBeGreaterThan(150);
     expect(pixel(after, 40, wx, wy)).not.toEqual(pixel(before, 40, wx, wy));
     expect(pixel(after, 40, 39, 0)).toEqual(pixel(before, 40, 39, 0));
+  });
+
+  it('renders live tail parcels deterministically without mutating the simulation', () => {
+    const sim = createSimulation(content, 'temperate', { width: 40, height: 20 });
+    const palette = paletteFromContent(content);
+    sim.spawnEffect({
+      kind: 'projectile',
+      form: 'projectile',
+      origin: { x: 0, y: 0 },
+      velocity: { x: 12, y: 0 },
+      speed: 12,
+      lifetimeMs: 3000,
+      mass: 4,
+      density: 3,
+      temperatureK: 900,
+      composition: { Air: 0, Water: 0, Fire: 4, Earth: 0 },
+    });
+    sim.step();
+    expect(sim.tailParcels.length).toBeGreaterThan(0);
+    const tick = sim.tick;
+    const fireBefore = Array.from(sim.amounts.Fire);
+    const temperatureBefore = Array.from(sim.temperature);
+    const parcelsBefore = sim.tailParcels.map((parcel) => ({
+      id: parcel.id,
+      position: { ...parcel.position },
+      velocity: { ...parcel.velocity },
+      ageMs: parcel.ageMs,
+      mass: parcel.mass,
+    }));
+    const first = renderSimToRGBA(sim, palette);
+    const second = renderSimToRGBA(sim, palette);
+    expect(Array.from(second)).toEqual(Array.from(first));
+    expect(sim.tick).toBe(tick);
+    expect(Array.from(sim.amounts.Fire)).toEqual(fireBefore);
+    expect(Array.from(sim.temperature)).toEqual(temperatureBefore);
+    expect(
+      sim.tailParcels.map((parcel) => ({
+        id: parcel.id,
+        position: { ...parcel.position },
+        velocity: { ...parcel.velocity },
+        ageMs: parcel.ageMs,
+        mass: parcel.mass,
+      })),
+    ).toEqual(parcelsBefore);
+    expect(sim.tailFlickerCells).toBe(content.world.tail.flickerCells);
   });
 });

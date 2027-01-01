@@ -80,9 +80,36 @@ export function runBodyMotion(core: SimCore): void {
     const shedFraction = Math.min(1, core.physics.trailShedPerSecond * dt);
     const shedMass = body.mass * shedFraction;
     if (shedMass > 0) {
-      core.addCompositionToCells(cells, body.composition, shedMass);
-      const keep = 1 - shedFraction;
-      for (const id of ELEMENT_IDS) body.composition[id] *= keep;
+      let compositionTotal = 0;
+      for (const id of ELEMENT_IDS) compositionTotal += Math.max(0, body.composition[id]);
+      if (compositionTotal > 0) {
+        const speed = Math.hypot(body.velocity.x, body.velocity.y);
+        const dirX = speed >= 1e-9 ? body.velocity.x / speed : 0;
+        const dirY = speed >= 1e-9 ? body.velocity.y / speed : 0;
+        const trailX = body.position.x - dirX * body.radius;
+        const trailY = body.position.y - dirY * body.radius;
+        for (const id of ELEMENT_IDS) {
+          const amount = Math.max(0, body.composition[id]);
+          if (!(amount > 0)) continue;
+          const parcelMass = shedMass * (amount / compositionTotal);
+          const tail = core.elements[id].tail;
+          core.tailParcels.push({
+            id: core.nextTailId,
+            element: id,
+            mass: parcelMass,
+            position: { x: trailX, y: trailY },
+            velocity: {
+              x: body.velocity.x * (tail.followFactor - tail.backFactor),
+              y: 0,
+            },
+            temperatureK: body.temperatureK,
+            ageMs: 0,
+            ttlMs: tail.ttlMs,
+          });
+          core.nextTailId += 1;
+          body.composition[id] = Math.max(0, body.composition[id] - parcelMass);
+        }
+      }
       body.mass -= shedMass;
       if (body.mass <= 1e-6) {
         body.mass = 0;

@@ -146,7 +146,7 @@ describe('Simulation transport', () => {
     expect(a.timeSeconds).toBeCloseTo(0.5, 9);
   });
 
-  it('sheds a trail along the body path, shrinks the body, and conserves mass', () => {
+  it('sheds physical tail parcels at the trailing edge, shrinks the body, and conserves mass', () => {
     const sim = createSimulation(content, 'temperate', {
       width: 40,
       height: 20,
@@ -166,15 +166,28 @@ describe('Simulation transport', () => {
     expect(body.ageMs).toBeCloseTo(100, 6);
     expect(body.mass).toBeCloseTo(4 * (1 - 0.5 * 0.1), 6);
     expect(body.radius).toBeLessThan(startingRadius);
-    expect(sumAll(sim.amounts)).toBeCloseTo(initial + (4 - body.mass), 3);
+    expect(sim.tailParcels).toHaveLength(1);
+    const parcel = sim.tailParcels[0]!;
+    expect(parcel.id).toBe(1);
+    expect(parcel.element).toBe('Fire');
+    expect(parcel.mass).toBeCloseTo(0.2 * (1 - 0.8 * 0.1), 6);
+    expect(parcel.position.x).toBeCloseTo(9 - startingRadius - 0.28, 6);
+    expect(parcel.position.y).toBeCloseTo(10 - 0.062, 6);
+    expect(parcel.velocity.x).toBeCloseTo(-2.8, 6);
+    expect(parcel.velocity.y).toBeCloseTo(-0.62, 6);
+    expect(parcel.temperatureK).toBe(900);
+    expect(parcel.ageMs).toBeCloseTo(100, 6);
+    expect(parcel.ttlMs).toBe(1000);
+    expect(sumAll(sim.amounts) + parcel.mass).toBeCloseTo(initial + (4 - body.mass), 3);
     const row = sim.caster.y;
-    const startCell = sim.amounts.Fire[row * sim.width + sim.caster.x] ?? 0;
-    const movedCell = sim.amounts.Fire[row * sim.width + Math.round(body.position.x)] ?? 0;
-    expect(startCell).toBeGreaterThan(sim.ambientTarget.Fire);
-    expect(movedCell).toBeGreaterThan(sim.ambientTarget.Fire);
+    const depositCell = Math.floor(parcel.position.y) * sim.width + Math.floor(parcel.position.x);
+    expect(sim.amounts.Fire[depositCell] ?? 0).toBeCloseTo((sim.ambientTarget.Fire ?? 0) + 0.016, 5);
+    expect(sim.freeAmounts.Fire[depositCell] ?? 0).toBeCloseTo(0.016, 5);
+    const startCell = row * sim.width + sim.caster.x;
+    expect(sim.amounts.Fire[startCell] ?? 0).toBeCloseTo(sim.ambientTarget.Fire ?? 0, 5);
     const farCell = (row + 8) * sim.width + sim.caster.x;
     expect(sim.amounts.Fire[farCell]).toBeCloseTo(sim.ambientTarget.Fire, 5);
-    expect(sim.amounts.Air[row * sim.width + sim.caster.x]).toBeCloseTo(sim.ambientTarget.Air, 5);
+    expect(sim.amounts.Air[startCell]).toBeCloseTo(sim.ambientTarget.Air, 5);
   });
 
   it('conserves mass while the body travels and impacts the boundary', () => {

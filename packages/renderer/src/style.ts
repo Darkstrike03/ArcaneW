@@ -16,6 +16,14 @@ export interface RenderAmbient {
   mix: Record<ElementId, number>;
 }
 
+export interface RenderTail {
+  id: number;
+  element: ElementId;
+  position: Vec2;
+  mass: number;
+  temperatureK: number;
+}
+
 export interface RenderState {
   width: number;
   height: number;
@@ -23,6 +31,9 @@ export interface RenderState {
   temperature: Float32Array;
   bodies: readonly RenderBody[];
   ambient: RenderAmbient;
+  tails?: readonly RenderTail[];
+  tick?: number;
+  tailFlickerCells?: number;
 }
 
 export interface ThermalStop {
@@ -50,6 +61,8 @@ const BODY_ALPHA = 0.92;
 const BODY_EDGE_COOLING_K = 220;
 const BODY_GLOW_EXTRA_CELLS = 1.5;
 const BODY_GLOW_ALPHA = 0.2;
+const TAIL_GAIN = 1.1;
+const TAIL_ALPHA = 0.85;
 
 const CONCENTRATION_START = 1.3;
 const CONCENTRATION_FULL = 1.8;
@@ -87,6 +100,11 @@ function hash01(x: number, y: number): number {
   h = Math.imul(h ^ (h >>> 13), 1274126177);
   h ^= h >>> 16;
   return (h >>> 0) / 4294967296;
+}
+
+export function tailFlickerOffset(parcelId: number, tick: number, flickerCells: number): number {
+  if (flickerCells === 0) return 0;
+  return (hash01(parcelId, tick) * 2 - 1) * flickerCells;
 }
 
 function ambientShares(mix: Record<ElementId, number>): Record<ElementId, number> {
@@ -181,6 +199,7 @@ export function renderSimToRGBA(
   out?: Uint8ClampedArray,
 ): Uint8ClampedArray {
   const { width, height, amounts, temperature, bodies, ambient } = state;
+  const tails = state.tails ?? [];
   assertRenderState(state);
   const cellCount = width * height;
   const byteLength = cellCount * 4;
@@ -252,6 +271,22 @@ export function renderSimToRGBA(
     target[offset + 1] = clampChannel(color[1] * brightness);
     target[offset + 2] = clampChannel(color[2] * brightness);
     target[offset + 3] = 255;
+  }
+
+  if (tails.length > 0) {
+    const tick = state.tick ?? 0;
+    const flickerCells = state.tailFlickerCells ?? 0;
+    for (const tail of tails) {
+      if (!(tail.mass > 0)) continue;
+      const offset = tailFlickerOffset(tail.id, tick, flickerCells);
+      const cx = Math.round(tail.position.x + offset);
+      const cy = Math.round(tail.position.y);
+      if (cx < 0 || cy < 0 || cx >= width || cy >= height) continue;
+      const base = palette.elements[tail.element];
+      const tinted = tintForTemperature(base, tail.temperatureK - ambientTemp, palette);
+      const color: RGB = [tinted[0] * TAIL_GAIN, tinted[1] * TAIL_GAIN, tinted[2] * TAIL_GAIN];
+      blendInto(target, (cy * width + cx) * 4, color, TAIL_ALPHA);
+    }
   }
 
   for (const body of bodies) {

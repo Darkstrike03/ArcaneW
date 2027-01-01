@@ -168,6 +168,14 @@ export class Simulation {
     return this.core.tailParcels;
   }
 
+  get tails(): readonly TailParcel[] {
+    return this.core.tailParcels;
+  }
+
+  get tailFlickerCells(): number {
+    return this.core.world.tail.flickerCells;
+  }
+
   get tick(): number {
     return this.core.tick;
   }

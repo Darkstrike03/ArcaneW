@@ -100,6 +100,7 @@ describe('Simulation phase pipeline', () => {
       'stratification',
       'binding',
       'bodyMotion',
+      'tailMotion',
       'deposits',
       'commit',
     ]);
@@ -276,11 +277,12 @@ describe('Simulation mana pools', () => {
       makeEffect({ velocity: { x: 8, y: 0 }, speed: 8, lifetimeMs: 5000, mass: 4, composition }),
     );
     let steps = 0;
-    while (sim.bodies.length > 0 && steps < 200) {
+    while ((sim.bodies.length > 0 || sim.tailParcels.length > 0) && steps < 200) {
       sim.step();
       steps += 1;
     }
     expect(sim.bodies).toHaveLength(0);
+    expect(sim.tailParcels).toHaveLength(0);
     for (const id of ELEMENT_IDS) {
       let sum = 0;
       for (const value of sim.amounts[id]) sum += value;

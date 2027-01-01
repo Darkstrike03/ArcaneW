@@ -1,7 +1,7 @@
 export { paletteFromContent } from './palette';
 export type { RGB, RenderPalette } from './palette';
-export { renderSimToRGBA, thermalColorForTemperature, THERMAL_RAMP } from './style';
-export type { RenderAmbient, RenderBody, RenderState, ThermalStop } from './style';
+export { renderSimToRGBA, tailFlickerOffset, thermalColorForTemperature, THERMAL_RAMP } from './style';
+export type { RenderAmbient, RenderBody, RenderState, RenderTail, ThermalStop } from './style';
 export { drawTowerLayer } from './tower';
 export { createGatherPlan, drawGatherLayer } from './gather';
 export type { GatherOptions, GatherParticle, GatherPlan } from './gather';
