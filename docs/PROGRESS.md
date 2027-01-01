@@ -18,7 +18,7 @@ and [`world-core-v1.md`](./plans/world-core-v1.md).
 | M2 — Pixel prototype | pixel mana simulation, Canvas 2D renderer, web test chamber | Done |
 | M2.1 — Visual refinement | magicules, black chamber, domain ring, tower/gather visuals, thermal ramp | Done |
 | **M3 — Research editor** | React Flow rune editor, editable source, inspector, spellbook, glyph kinds | **Done (current)** |
-| **World Core v1** | lock world simulation rules: canon spec, phase-pipeline sim, gravity/domain, magicule pools + cycle, stratification, tails | **In progress — plan approved, Phase 0** |
+| **World Core v1** | lock world simulation rules: canon spec, phase-pipeline sim, gravity/domain, magicule pools + cycle, stratification, tails | **In progress — Phases 0–1 done, Phase 2 next** |
 | M4 — Shapes | SVG spell board, planar-graph compiler → same IR | Planned (after World Core v1) |
 | M5 — Created Magic | style schemas, palette evaluation in renderer | Planned |
 | M6 — Arena | ArenaMap schema, LDtk converter, entities/statuses, MT casting | Planned |
@@ -38,6 +38,10 @@ and [`world-core-v1.md`](./plans/world-core-v1.md).
   Temperate needs 15.6 MP / 13 MT, channels 13 ticks (1.3 s), releases a
   10.4-mass, 900 K body at velocity `(12, 0)`. World Core v1 will
   re-baseline these when gravity/domain/magicule physics land.
+- World Core v1 canon is written: [`docs/spec/world-core-v1.md`](./spec/world-core-v1.md)
+  (rule ledger W/C/M/G/D/B/T/E/X, canonical tick order, constants tables,
+  invariants I1–I12). It supersedes `simulation-v0.md` for simulation
+  behavior once implemented.
 
 ### M3 delivered
 
@@ -133,25 +137,30 @@ and [`world-core-v1.md`](./plans/world-core-v1.md).
 
 Full plan and phase tracker: [`docs/plans/world-core-v1.md`](./plans/world-core-v1.md).
 Raw source notes: [`docs/notes/developers-musing.md`](./notes/developers-musing.md).
-Canonical spec to be written in Phase 1: `docs/spec/world-core-v1.md`.
+Canonical spec (Phase 1 output): [`docs/spec/world-core-v1.md`](./spec/world-core-v1.md).
 
 Approved decisions:
 
 1. Gravity always acts, everywhere; the domain (`2 * MT` cells) only lets
    the caster actively steer/sustain a released spell; outside it only the
-   initial `PROPEL` plus ordinary physics apply.
+   initial `PROPEL` plus ordinary physics apply. No hovering for any
+   element; bodies feel full gravity (buoyancy applies to loose mana and
+   tails only).
 2. The attraction cycle Fire→Air→Water→Earth→Fire is the binding law. A
-   magicule binds only when all four elements are present (each at least
-   `1` unit; ratio otherwise free). No biome is completely empty of an
+   magicule binds only when all four elements are present, each at least
+   `MAGICULE_MIN_UNIT = 0.1` unit per cell (refined 2027-01-01 from the
+   originally proposed 1.0 so Ice's 0.2 Fire/cell and Hell's 0.9 Air/Earth
+   still bind); ratio otherwise free. No biome is completely empty of an
    element (Ice keeps tiny Fire). Chaotic mana = free elemental particles
-   only. `DRAW` samples both bound magicules and free particles but favors
-   bound ones (free particles are harder to control).
+   only; a `chaotic: true` biome suppresses binding. `DRAW` samples both
+   bound magicules and free particles but favors bound ones (bound weight
+   1.0, free weight 0.5).
 3. v1 scope: physics backbone first (gravity/buoyancy, magicule free/bound
    pools + cycle, vertical stratification, tails, domain control);
    fire/thermal chemistry is v1.1.
-4. Tails are physical: shed mass is deposited along the tail; fire trails
-   rise against gravity and force, water follows gravity and force;
-   flicker is deterministic.
+4. Tails are physical: shed mass becomes pure-element tail parcels that
+   deposit along the tail; fire trails rise against gravity and force,
+   water trails follow gravity and force; flicker is deterministic.
 5. Realism ceiling v1: deterministic coarse continuum on the 160×90 grid
    at `dt = 0.1 s`; microscopic detail later.
 6. Housekeeping: close M3 (docs, commit, push) first; musings stay under
@@ -159,19 +168,27 @@ Approved decisions:
 
 ## Next up
 
-1. **World Core v1** (current): Phase 0 close-out, then
-   - Phase 1: write `docs/spec/world-core-v1.md` (rule ledger, ontology,
-     laws, tick phases, constants, invariants, extension model);
+1. **World Core v1** (current): Phases 0–1 are done. Next:
    - Phase 2: refactor `@arcane/sim` into an ordered phase pipeline over
-     typed arrays with data-driven tables;
-   - Phase 3: gravity/domain, magicule pools + cycle, vertical
-     stratification, tails (each with tests); fire/thermal chemistry in
-     v1.1;
-   - Phase 4: invariant suite, CLI scenarios, HUD/docs, tag v1.0.
+     typed arrays with `content/world.json` and data-driven element/biome
+     tables, keeping WorldPort/SimBody/RenderState/language/editor intact;
+   - Phase 3: locked laws in slices, each with invariant tests — (1)
+     gravity/domain control, (2) magicule pools + cycle + chaotic biome,
+     (3) vertical stratification, (4) tails; Re-baseline Fireball numbers;
+     fire/thermal chemistry stays v1.1;
+   - Phase 4: invariant suite, CLI scenarios, HUD/docs, tag World Core
+     v1.0.
 2. **Then M4/M5/M6** on top of the locked world core (see
-   `simulation-v0.md` §10.1 for the deferred items World Core v1 absorbs).
+   `simulation-v0.md` §10.1 and `world-core-v1.md` §11 for deferred items).
 
 ## Session log
+
+- **2027-01-01 — World Core v1 canon (Phase 1):** wrote
+  `docs/spec/world-core-v1.md` (ontology, locked laws G/M/D/B/T/E/C/X, rule
+  ledger, canonical tick order with reserved `reaction`/`channel` slots,
+  `world.json` + extended elements/biomes tables, invariants I1–I12,
+  extension/migration); refined the binding floor to 0.1 unit with user
+  approval; updated plan/PROGRESS/README links. No code changes in Phase 1.
 
 - **2027-01-01 — M3 Research editor:** built the editor modules, schema
   `SavedSpell`/`Spellbook`, rune `kind`, chamber integration, 40 web tests

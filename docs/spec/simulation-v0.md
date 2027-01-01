@@ -2,7 +2,7 @@
 
 - **Status:** Frozen for M2 (pixel prototype); amended in M2.1 for the visual refinement pass (magicules, domain ring, tower/gather visuals, thermal ramp) and in M3 for the Research editor integration (§10)
 - **Scope:** Grid model, magicule model, biome ambient, caster domain, spell effects as bodies, transport/relaxation, ambient sampling through `WorldPort`, renderer contract, test-chamber playback.
-- **Related:** [`Arcane_World_Concept_v1.md`](../../Arcane_World_Concept_v1.md) (design), [`language-v0.md`](./language-v0.md) (runtime and `WorldPort`), [`research-v0.md`](./research-v0.md) (editor), [`TECH_STACK.md`](../../TECH_STACK.md) (stack)
+- **Related:** [`Arcane_World_Concept_v1.md`](../../Arcane_World_Concept_v1.md) (design), [`language-v0.md`](./language-v0.md) (runtime and `WorldPort`), [`research-v0.md`](./research-v0.md) (editor), [`world-core-v1.md`](./world-core-v1.md) (canon for the next simulation version; wins on conflicts), [`TECH_STACK.md`](../../TECH_STACK.md) (stack)
 - **Reference implementation:** `@arcane/sim`, `@arcane/renderer`, `apps/web` (`TestChamber`)
 - **Reference content:** `content/elements.json`, `content/biomes.json`
 

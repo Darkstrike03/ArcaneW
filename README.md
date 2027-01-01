@@ -7,7 +7,8 @@ A 2D side-view pixel game built around a **programmable magic language**. Every 
 - **Language spec:** [`docs/spec/language-v0.md`](./docs/spec/language-v0.md) (M0)
 - **Simulation spec:** [`docs/spec/simulation-v0.md`](./docs/spec/simulation-v0.md) (M2, M2.1)
 - **Research editor spec:** [`docs/spec/research-v0.md`](./docs/spec/research-v0.md) (M3)
-- **World Core v1 plan:** [`docs/plans/world-core-v1.md`](./docs/plans/world-core-v1.md) (approved plan and decisions)
+- **World Core v1 spec:** [`docs/spec/world-core-v1.md`](./docs/spec/world-core-v1.md) (canon: locked world laws, tick order, constants, invariants)
+- **World Core v1 plan:** [`docs/plans/world-core-v1.md`](./docs/plans/world-core-v1.md) (approved plan, decisions, phase tracker)
 - **Developer notes:** [`docs/notes/developers-musing.md`](./docs/notes/developers-musing.md) (raw design musings folded into World Core v1)
 - **Progress tracker:** [`docs/PROGRESS.md`](./docs/PROGRESS.md) (milestones, decisions, deferred work)
 - **Play (GitHub Pages):** https://darkstrike03.github.io/ArcaneW/
@@ -20,7 +21,7 @@ Early development. Milestones M0–M3 are implemented:
 - **M2–M2.1:** pixel mana simulation (`@arcane/sim`), pure Canvas 2D renderer (`@arcane/renderer`), and the Research test chamber with magicule visibility, caster domain ring, arcane tower, gather animation, and thermal-ramp Fireball.
 - **M3 (current):** Research editor — React Flow rune pipeline, kind-grouped rune palette with automatic pipeline ordering, rune inspector with parameter editing and per-stage diagnostics, generated `.arcane` preview, editable source mode that expands back into the graph, and a local-storage spellbook seeded with the reference Fireball. The test chamber casts whatever the editor compiles and shows the runtime result and execution trace.
 
-**Next:** World Core v1 — lock the world simulation rules before M4 (Shapes). Phase 1 writes `docs/spec/world-core-v1.md` (rule ledger, ontology, laws, tick phases, invariants); later phases refactor `@arcane/sim` into a phase pipeline and implement gravity/domain control, magicule free/bound pools with the attraction cycle, vertical stratification, and element-driven trails, with fire/thermal chemistry deferred to v1.1. See [`docs/plans/world-core-v1.md`](./docs/plans/world-core-v1.md) and [`docs/spec/simulation-v0.md`](./docs/spec/simulation-v0.md) §10.1.
+**Next:** World Core v1 — lock the world simulation rules before M4 (Shapes). The canon spec is written in [`docs/spec/world-core-v1.md`](./docs/spec/world-core-v1.md) (ontology, locked laws, rule ledger, canonical tick order, constants tables, invariants I1–I12). Phase 2 refactors `@arcane/sim` into an ordered phase pipeline backed by `content/world.json` and extended element/biome tables; Phase 3 implements gravity/domain control, magicule free/bound pools with the attraction cycle, vertical stratification, and element-driven trails, with fire/thermal chemistry deferred to v1.1. See [`docs/plans/world-core-v1.md`](./docs/plans/world-core-v1.md) and [`docs/spec/simulation-v0.md`](./docs/spec/simulation-v0.md) §10.1.
 
 ## Repository layout
 

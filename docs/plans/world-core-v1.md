@@ -1,10 +1,11 @@
 # World Core v1 — Plan & Decisions
 
-- **Status:** Approved 2027-01-01; execution started (Phase 0)
+- **Status:** Approved 2027-01-01; Phases 0–1 complete (M3 closed, canon spec
+  written); Phase 2 next
 - **Goal:** Perfect the core world simulation and lock its rules so every future
   rule is an addition on a stable backbone.
 - **Source notes:** [`docs/notes/developers-musing.md`](../notes/developers-musing.md)
-- **Canonical spec (Phase 1 output):** `docs/spec/world-core-v1.md`
+- **Canonical spec (Phase 1 output):** [`docs/spec/world-core-v1.md`](../spec/world-core-v1.md)
 - **Predecessor milestone:** M3 — Research editor (closed in Phase 0)
 
 ## Approved decisions (2027-01-01)
@@ -16,10 +17,14 @@
 2. **Attraction cycle is the binding law:** Fire attracts Air, Air attracts
    Water, Water attracts Earth, Earth attracts Fire. A magicule forms only when
    all four elements are present; the ratio does not matter as long as each
-   element is present in sufficient concentration (`>= 1` unit each). No biome
-   is completely empty of an element (e.g., Ice keeps a tiny Fire
-   concentration). "Chaotic" mana is free elemental particles only (no stable
-   magicule binding).
+   element is present in sufficient concentration. No biome is completely
+   empty of an element (e.g., Ice keeps a tiny Fire concentration).
+   "Chaotic" mana is free elemental particles only (no stable magicule
+   binding).
+   - **Binding floor refinement (2027-01-01):** the floor is
+     `MAGICULE_MIN_UNIT = 0.1` unit of each element per cell (originally
+     proposed as `>= 1`), so Ice's 0.2 Fire/cell (and Hell's 0.9 Air/Earth)
+     still form stable magicules; every biome keeps all four elements present.
    - `DRAW` samples both bound magicules and free particles, but favors bound
      magicules because free particles are harder to control.
 3. **v1 scope:** Physics backbone first — gravity/buoyancy, magicule
@@ -39,16 +44,21 @@
 
 ## The plan
 
-### Phase 0 — close M3 (quick)
+### Phase 0 — close M3 (done 2027-01-01)
 
-Update the three docs, handle the musings file, commit M3, push, confirm
-CI/Pages.
+Updated the M3 docs (PROGRESS, README, simulation-v0 §10/§10.1/§11, new
+`docs/spec/research-v0.md`), moved the musings to `docs/notes/`, committed
+M3 + plan (`f8b994a`), pushed, and confirmed CI + Pages (live bundle
+`index-BmJFacM6.js`).
 
-### Phase 1 — Rules canon (spec first, no code)
+### Phase 1 — Rules canon (done 2027-01-01)
 
-Write `docs/spec/world-core-v1.md` as the single authority, with a **rule
-ledger** (Rule ID → statement → constants → system → tests → status).
-Coverage:
+Wrote [`docs/spec/world-core-v1.md`](../spec/world-core-v1.md) as the single
+authority, with a **rule ledger** (Rule ID → statement → constants → system →
+tests → status), canonical tick order with reserved `reaction` (v1.1) and
+`channel` slots, initial constant tables for `content/world.json` and
+extended `content/elements.json` / `biomes.json`, invariants I1–I12,
+extension model, and compatibility/migration notes. Coverage:
 
 - **Ontology:** free element particles, bound magicules (always a four-element
   ratio vector), bodies, temperature, tower/domain. Only mana is fantasy;
@@ -99,9 +109,9 @@ then tag "World Core v1.0" and resume M4/M5/M6 on top of it.
 
 | Phase | Scope | Status |
 |---|---|---|
-| Phase 0 | Close M3 docs + commit + push + CI/Pages | In progress |
-| Phase 1 | Rules canon `docs/spec/world-core-v1.md` | Pending |
-| Phase 2 | `@arcane/sim` phase-pipeline backbone | Pending |
+| Phase 0 | Close M3 docs + commit + push + CI/Pages | Done (`f8b994a`) |
+| Phase 1 | Rules canon `docs/spec/world-core-v1.md` | Done |
+| Phase 2 | `@arcane/sim` phase-pipeline backbone | Next |
 | Phase 3 | Locked laws in slices (v1: gravity/domain, magicule pools + cycle, stratification, tails) | Pending |
 | Phase 4 | Freeze & verify, docs, tag | Pending |
 | v1.1 | Fire/thermal chemistry | Deferred |
