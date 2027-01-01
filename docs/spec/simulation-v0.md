@@ -1,14 +1,15 @@
 # Arcane World — Pixel Mana Simulation v0 Specification
 
-- **Status:** Frozen for M2 (pixel prototype)
-- **Scope:** Grid model, biome ambient, spell effects as bodies, transport/relaxation, ambient sampling through `WorldPort`, renderer contract, test-chamber playback.
+- **Status:** Frozen for M2 (pixel prototype); amended in M2.1 for the visual refinement pass (magicules, domain ring, tower/gather visuals, thermal ramp)
+- **Scope:** Grid model, magicule model, biome ambient, caster domain, spell effects as bodies, transport/relaxation, ambient sampling through `WorldPort`, renderer contract, test-chamber playback.
 - **Related:** [`Arcane_World_Concept_v1.md`](../../Arcane_World_Concept_v1.md) (design), [`language-v0.md`](./language-v0.md) (runtime and `WorldPort`), [`TECH_STACK.md`](../../TECH_STACK.md) (stack)
 - **Reference implementation:** `@arcane/sim`, `@arcane/renderer`, `apps/web` (`TestChamber`)
 - **Reference content:** `content/elements.json`, `content/biomes.json`
 
 All numbers below are the frozen v0 defaults. They live in
 `@arcane/sim` constants (`DEFAULT_PHYSICS`, `DEFAULT_SIM_WIDTH`,
-`DEFAULT_SIM_HEIGHT`) and `content/*.json`, never in UI code.
+`DEFAULT_SIM_HEIGHT`), `@arcane/schema` constants (`DOMAIN_CELLS_PER_MT`),
+and `content/*.json`, never in UI code.
 
 ------------------------------------------------------------------------
 
@@ -47,6 +48,44 @@ changes only through `step()` and `spawnEffect()`.
 - `reset()` fills every cell with the biome's ambient target and ambient
   temperature, clears bodies, and resets `tick`, `timeSeconds`, and body
   ids to 0 / 0 / 1.
+
+### 2.1 Mana and magicules (M2.1)
+
+- **Mana** is the substrate: every pixel of the grid holds elemental mana.
+- The **magicule** is the stable bound unit of mana. Each magicule binds
+  Air, Earth, Water, and Fire in the biome's stable ratio (the biome's
+  `mix`, §3). A magicule is tiny and individually invisible: the world is
+  full of them, but stable ambient mana renders as nothing (black
+  background).
+- **Visibility rule** (renderer, §8.2): mana becomes visible only when it
+  is **concentrated** (cell density above the ambient target), **broken**
+  (composition leaves the stable ratio, e.g. pure Fire or a Fire-rich
+  trail), or **thermally excited** (temperature departs from ambient).
+- **Bonds break** when an element is extracted or added (DRAW / FILTER /
+  TOPUP and body deposits). In M2.1 this is reflected only through the
+  composition deviation; explicit bound/free pools and leftover magicules
+  seeking the missing element nearby to re-bond are deferred (§10.1).
+- **Element colors** (`content/elements.json`): Air `#90ee90` (light
+  green), Earth `#8b5a2b` (brown), Fire `#ff2d20` (bright red), Water
+  `#003153` (Prussian blue). A stable magicule's color is the
+  ratio-weighted blend of its elements (its "magicule color"), used for
+  gathering sparkles and for visible ambient-ratio mana.
+
+### 2.2 Caster domain (control zone)
+
+- The caster (the arcane tower crystal at `caster`, default `(32, 45)`)
+  projects a **domain**: a circular spiritual field whose radius in grid
+  cells is `DOMAIN_CELLS_PER_MT * MT` with `DOMAIN_CELLS_PER_MT = 2`
+  (1 MT = 2 cells of range), where `MT` is the caster's mental / spiritual
+  power (the MT input / pool, not the spell's `castMtCost`).
+- Inside the domain a released spell is under the caster's control;
+  outside the domain control is lost and ordinary physics (gravity, ...)
+  takes over. **M2.1 implements the visual ring only** (§8.4, §10): no
+  control or gravity simulation runs yet (deferred, §10.1).
+- The domain is not consumed by casting in v0; it is derived live from
+  MT. At MT 20 the radius is 40 cells (visible ring around the tower on
+  the default grid); at MT 100 it is 200 cells, wider than the 160×90
+  chamber.
 
 ------------------------------------------------------------------------
 
@@ -241,13 +280,18 @@ interface RenderState {
   amounts: Record<ElementId, Float32Array>;
   temperature: Float32Array;
   bodies: readonly RenderBody[]; // position, radius, mass, temperatureK, composition
-  ambient: { density: number; temperatureK: number };
+  ambient: { density: number; temperatureK: number; mix: Record<ElementId, number> };
 }
 ```
 
+`ambient.mix` is the biome's stable magicule ratio (`Simulation.ambient.mix`).
+It is normalized internally and used for the broken-bond visibility test.
+
 `paletteFromContent(content)` reads element colors from the content hex
 strings (3- or 6-digit; invalid colors fall back to white) and adds
-`background [7, 9, 16]`, `hot [255, 196, 110]`, `cold [110, 190, 255]`.
+`background [0, 0, 0]`, `hot [255, 196, 110]`, `cold [110, 190, 255]`.
+The shipped element colors are Air `[144, 238, 144]`, Water `[0, 49, 83]`,
+Fire `[255, 45, 32]`, Earth `[139, 90, 43]`.
 
 ### 8.2 `renderSimToRGBA(state, palette, out?)`
 
@@ -260,28 +304,123 @@ Base cells, in order:
 
 1. `total = sum(amounts[e])`. If `total <= 1e-6`, the pixel is the
    palette background.
-2. Otherwise the base color is the amount-weighted average element color.
-3. Temperature tint: `delta = temperature - ambient.temperatureK`.
-   - `delta > 0`: mix toward `hot` by `min(1, delta / 500) * 0.8`.
-   - `delta < 0`: mix toward `cold` by `min(1, -delta / 300) * 0.8`.
-4. Brightness: `0.45 + 0.55 * min(1, total / ambient.density)`, so cells
-   at ambient density show their full color and sparse cells dim.
+2. **Visibility (M2.1).** With `share_e = amount_e / total`,
+   `deviation = 0.5 * sum(|share_e - mix_e|)`,
+   `concentration = total / density`, and
+   `delta = temperature - ambient.temperatureK`:
 
-Bodies are drawn after all cells, in list order. Bodies with
-`mass <= 0` or `radius <= 0` are skipped. A body's color is its
-composition-weighted element color (or `hot` when the composition is
-empty), tinted like cells relative to ambient temperature, then scaled
-by `1.1`. Every pixel whose center is within `radius + 0.5` is alpha
-blended with `clamp(radius + 0.5 - distance, 0, 1) * 0.92`, giving an
-opaque core and a one-cell soft edge.
+   ```
+   concentrationExcitement = clamp((concentration - 1.3) / (1.8 - 1.3), 0, 1)
+   brokenExcitement        = clamp((deviation - 0.15) / (0.45 - 0.15), 0, 1)
+   thermalExcitement       = clamp((|delta| - 10) / (60 - 10), 0, 1)
+   visibility              = max of the three
+   ```
 
-### 8.3 `CanvasRenderer`
+   - `visibility <= 0`: paint the background (stable ambient magicules
+     are invisible).
+   - `0 < visibility < 1`: deterministic spatial dither — paint the cell
+     only when `hash01(x, y) < visibility`, using the integer hash
+     `h = imul(x, 374761393) + imul(y, 668265263)`,
+     `h = imul(h ^ (h >>> 13), 1274126177)`, `h ^= h >>> 16`,
+     `hash01 = (h >>> 0) / 2^32`. There is no per-frame randomness.
+   - `visibility = 1`: always painted.
+3. Base color is the amount-weighted average element color.
+4. Temperature tint: `delta > 0` mixes toward `hot` by
+   `min(1, delta / 500) * 0.8`; `delta < 0` mixes toward `cold` by
+   `min(1, -delta / 300) * 0.8`.
+5. Brightness: `0.45 + 0.55 * clamp(total / (1.5 * ambient.density), 0, 1)`.
+
+**Thermal ramp (`thermalColorForTemperature(K)`).** Piecewise-linear
+interpolation between stops; returns `null` below 480 K:
+
+| Temperature (K) | Color | Stop |
+|---|---|---|
+| 480 | `[36, 6, 5]` | ember start |
+| 560 | `[150, 26, 18]` | dark red |
+| 680 | `[255, 45, 32]` | bright red |
+| 760 | `[255, 167, 0]` | chrome yellow |
+| 830 | `[255, 233, 74]` | bright yellow |
+| 880 | `[255, 255, 255]` | white |
+| 1600 | `[190, 226, 255]` | blue-white (reserved for extreme heat) |
+
+Values above 1600 K clamp to blue-white.
+
+**Bodies** are drawn after all cells, in list order; bodies with
+`mass <= 0` or `radius <= 0` are skipped. `outer = radius + 0.5`.
+
+- If `thermalColorForTemperature(temperatureK)` is non-null, the body
+  uses the thermal ramp with a radial profile:
+  - `edgeTemp = temperatureK > ambientTemp ? max(ambientTemp, temperatureK - 220) : temperatureK`
+    (`BODY_EDGE_COOLING_K = 220`).
+  - With `u = distance / outer`,
+    `T(u) = edgeTemp + (temperatureK - edgeTemp) * (1 - u^2)`.
+  - Each pixel uses `thermalColorForTemperature(T(u))`, falling back to
+    the composition color if `T(u) < 480 K`.
+  - A faint glow (peak alpha `0.2`, extending `1.5` cells beyond `outer`,
+    colored by the edge temperature) surrounds thermal bodies.
+  - For a 900 K Fireball in Temperate (ambient 374.4 K → edge 680 K):
+    white core `u <= 0.30`, bright yellow `0.30–0.56`, chrome yellow
+    `0.56–0.80`, bright red rim `0.80–1.00`.
+- Otherwise (below 480 K) the body uses its composition-weighted element
+  color (or `hot` when the composition is empty), tinted as in step 4
+  and scaled by `1.1`.
+- Pixels with `distance < outer` are alpha blended with
+  `clamp(outer - distance, 0, 1) * 0.92` (opaque core, one-cell soft edge).
+
+### 8.3 Tower and gather layers (M2.1)
+
+These are pure pixel layers drawn over the shaded RGBA buffer (both
+validate dimensions and buffer length, throwing `RangeError`):
+
+- `drawTowerLayer(buffer, width, height, caster)` stamps the arcane
+  tower, purely visual: a crystal diamond (half-width 3, half-height 4
+  cells) centered on the caster cell `(round(caster.x), round(caster.y))`
+  with a bright cyan/white core and a soft blue glow, a 7-cell stone
+  capital below it, a 5-cell shaft (`cx ± 2`) down to the last 4 rows,
+  and a stepped base at the bottom edge. Fixed colors: crystal core
+  `[240, 252, 255]`, inner `[140, 226, 255]`, edge `[72, 154, 214]`,
+  stone light `[104, 112, 140]`, mid `[62, 70, 94]`, dark `[40, 46, 64]`.
+- `createGatherPlan(state, palette, { caster, radiusCells, durationSeconds, seed?, count? })`
+  returns `{ target, durationSeconds, particles }` (visual only). Default
+  count is `clamp(round(radiusCells * 0.9), 24, 72)`. Using a seeded
+  `mulberry32` RNG, each particle samples a cell uniformly by area inside
+  the disk of `radiusCells` around `caster`, takes that cell's magicule
+  color (composition-weighted elements, or the ambient ratio when the
+  cell is empty) lifted 25% toward white, and gets
+  `startFraction = rng() * 0.35` and
+  `travelFraction = min(0.45 + rng() * 0.35, 1 - startFraction)`.
+- `drawGatherLayer(buffer, width, height, plan, elapsedSeconds)` draws
+  each active particle as a 1-cell dot at
+  `from + (target - from) * easeInQuad(u)` where
+  `u = (elapsedSeconds / durationSeconds - startFraction) / travelFraction`
+  for `0 < u < 1`, so sparkles accelerate into the crystal and disappear
+  when the channel completes.
+
+### 8.4 `CanvasRenderer`
 
 `new CanvasRenderer(canvas, { palette, scale })` (default `scale = 6`)
-owns an offscreen canvas at simulation resolution. `render(state)` writes
-`renderSimToRGBA` into the offscreen `ImageData`, calls `putImageData`,
-and scales it with `drawImage` and `imageSmoothingEnabled = false`.
-At 160x90 and scale 6 the canvas backing store is 960x540.
+owns an offscreen canvas at simulation resolution. `render(state, overlay?)`
+runs, in order:
+
+1. `renderSimToRGBA` into the offscreen `ImageData`.
+2. `drawTowerLayer` at `overlay.caster` (when provided).
+3. `drawGatherLayer` for each `overlay.gathers` entry
+   (`{ plan, startTimeSeconds }`) with
+   `elapsed = overlay.timeSeconds - startTimeSeconds` (when
+   `overlay.timeSeconds` is provided).
+4. `putImageData`, then scale with `drawImage` and
+   `imageSmoothingEnabled = false`.
+5. If `overlay.domainRadius > 0`, stroke the **domain ring** on the output
+   canvas: centered at the caster cell center
+   `((caster.x + 0.5) * scaleX, (caster.y + 0.5) * scaleY)` with radius
+   `domainRadius * scale`. A dashed 1.5 px circle
+   (`rgba(150, 205, 255, 0.42)`, dash `[8, 6]`) plus a faint solid inner
+   circle 4 px smaller (`rgba(150, 205, 255, 0.14)`). The ring is clipped
+   naturally by the canvas.
+
+Calling `render(state)` without an overlay keeps the pre-M2.1 behavior
+(grid and bodies only). At 160x90 and scale 6 the canvas backing store is
+960x540.
 
 ------------------------------------------------------------------------
 
@@ -290,6 +429,10 @@ At 160x90 and scale 6 the canvas backing store is 960x540.
 - No randomness and no wall-clock reads: identical initial state and
   inputs produce identical outputs. State is stored in `Float32Array`s;
   tests compare arrays exactly.
+- Renderer visibility dithering uses a deterministic integer hash of the
+  cell coordinates, and gather plans use a seeded `mulberry32` PRNG, so
+  rendered frames and tests are reproducible. Tower and gather layers are
+  visual only and never mutate simulation state.
 - Each tick is single-threaded, O(width * height) per pass over a default
   160x90 grid (14,400 cells).
 - `Simulation` options allow smaller test grids and physics overrides
@@ -297,7 +440,7 @@ At 160x90 and scale 6 the canvas backing store is 960x540.
 
 ------------------------------------------------------------------------
 
-## 10. Test chamber (M2 web prototype)
+## 10. Test chamber (M2.1 web prototype)
 
 The Research tab in `apps/web` hosts the test chamber:
 
@@ -305,20 +448,80 @@ The Research tab in `apps/web` hosts the test chamber:
   `content/runes.json`, and `content/spells/fireball.arcane` (loaded as
   raw text) — the textarea starts with the Fireball source.
 - **Controls:** spell source editor, biome select, MP and MT inputs
-  (defaults 50 and 100), **Cast**, **Pause/Resume**, **Reset**.
+  (defaults **50 MP and 20 MT** since M2.1, giving a 40-cell domain),
+  **Cast**, **Pause/Resume**, **Reset**.
+- **Live compile preview:** the source is compiled on every edit with
+  `compileSpell`; the line under the editor shows the spell name,
+  `complexity → cast MT cost`, or the first compile diagnostic.
 - **Playback:** a `requestAnimationFrame` loop accumulates wall time and
   steps the simulation at a fixed `dt = 0.1 s` (10 ticks per second),
   capped at 10 steps per frame; pausing stops stepping.
+- **Domain ring & tower:** the renderer overlay passes `sim.caster` and
+  `domainRadius = 2 * MT` live from the MT input, so the tower and dashed
+  domain ring update immediately (the loop re-renders on a dirty flag,
+  even while paused). The HUD shows `Domain: N cells` and appends
+  `(covers chamber)` when the radius reaches the farthest chamber corner.
 - **Cast:** compiles the source with `compileSpell` (showing diagnostics
   on failure). On success it runs `runCast` with a collecting world that
   reads ambient through `SimWorld`, using the current sim time as the
   cast start and the MP/MT inputs as per-cast values (no persistent pool
   in M2). Returned effects are queued for
-  `castStart + result.durationSeconds`.
-- **Reset / biome change:** resets the simulation, clears queued effects,
-  and clears the last result.
-- **HUD:** simulation time and tick, live body count, local ambient
-  (density and mix) sampled at the caster, and the last cast summary
-  (spell, ok, ticks, duration, MP/MT spent, complexity, MT cost, or the
-  runtime error). Compile diagnostics show code, message, and
+  `castStart + result.durationSeconds`. For successful casts with
+  `domainRadius > 0`, a gather plan is queued over the same duration:
+  magicule pixels from inside the domain converge on the crystal during
+  the channel, then the body is released. Gathering progress follows
+  `sim.timeSeconds` (pausing freezes it), and finished plans are removed.
+- **Reset / biome change:** resets the simulation, clears queued effects
+  and gather plans, re-renders with the current overlay, and clears the
+  last result.
+- **HUD:** simulation time and tick, live body count, local density,
+  domain range, local ambient bars (mix sampled at the caster, with
+  element color swatches so dark colors stay legible), and the last cast
+  summary (spell, ok, ticks, duration, MP/MT spent, complexity, MT cost,
+  or the runtime error). Compile diagnostics show code, message, and
   line/column.
+- **Chamber look (M2.1):** stable ambient mana is invisible on the black
+  background; the tower sits at the caster; released fireballs use the
+  thermal ramp (white core → bright yellow → chrome yellow → bright red
+  rim); hot/cold trail cells appear as dithered embers that fade back
+  into stable magicules.
+
+### 10.1 Deferred from M2.1
+
+Tracked so the next passes know what was intentionally left out:
+
+- **Magicule bond physics:** explicit bound/free pools, leftover
+  magicules seeking the missing element nearby to re-bond (recombination
+  pull), and a chaotic biome with no stable ratio.
+- **Physical channeling:** cast ticks actually draining grid cells while
+  magicule pixels gather (gather is visual-only in M2.1).
+- **Real-world fire physics:** convection/buoyancy, ignition and spread,
+  Air consumption, ash/Earth residue, smoke, radiation cooling.
+- **Domain mechanics:** control loss outside the domain and gravity (or
+  other physics) on projectiles beyond `2 * MT` cells.
+- **Created Magic styles (M5):** per-spell color/style overrides for the
+  thermal ramp and gathers.
+
+------------------------------------------------------------------------
+
+## 11. Change log
+
+- **M2.1 (2027-01-01) — visual refinement pass:**
+  - New element colors (Air `#90ee90`, Earth `#8b5a2b`, Fire `#ff2d20`,
+    Water `#003153`) and black chamber background `[0, 0, 0]`.
+  - Mana/magicule model documented (§2.1); renderer visibility rule
+    (concentration / broken bonds / thermal excitement + deterministic
+    dither) replacing full-brightness ambient rendering.
+  - Caster domain introduced (`DOMAIN_CELLS_PER_MT = 2`, §2.2) as a
+    ring-only overlay; chamber MT default changed from 100 to 20 so the
+    ring is visible.
+  - Thermal ramp + radial body profile (white core → bright yellow →
+    chrome yellow → bright red rim, faint glow) replacing the old hot
+    tint on bodies.
+  - Arcane tower layer at the caster, live compile preview, gather pixel
+    animation during the cast channel, HUD domain row, and element color
+    swatches.
+  - Deferred items listed in §10.1.
+- **M2 (initial):** pixel mana simulation, biome ambient, bodies,
+  `SimWorld`, Canvas 2D renderer, test chamber with Fireball, spec
+  frozen.

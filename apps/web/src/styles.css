@@ -210,6 +210,18 @@ body {
   margin: 0;
 }
 
+.compile-preview {
+  margin: 0;
+  font-size: 0.78rem;
+  color: #9fb0ff;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.4;
+}
+
+.compile-preview.error {
+  color: #ff8a8a;
+}
+
 .button-row {
   display: flex;
   gap: 0.5rem;
@@ -308,7 +320,7 @@ body {
   border: 1px solid var(--line);
   border-radius: 10px;
   overflow: hidden;
-  background: #05070d;
+  background: #000;
   aspect-ratio: 16 / 9;
 }
 
@@ -367,14 +379,22 @@ body {
 
 .ambient-item {
   display: grid;
-  grid-template-columns: 3.2rem minmax(0, 1fr) 2.4rem;
+  grid-template-columns: 0.65rem 3rem minmax(0, 1fr) 2.4rem;
   align-items: center;
   gap: 0.45rem;
   font-size: 0.75rem;
 }
 
+.ambient-swatch {
+  width: 0.65rem;
+  height: 0.65rem;
+  border-radius: 3px;
+  border: 1px solid var(--line);
+}
+
 .ambient-name {
   font-weight: 600;
+  color: var(--text);
 }
 
 .ambient-track {

@@ -9,3 +9,4 @@ export const TOPUP_MP_PER_UNIT = 2;
 export const MT_CAST_COST_FACTOR = 0.5;
 export const COMPLEXITY_DECIMALS = 6;
 export const DEFAULT_PROJECTILE_LIFE_MS = 3000;
+export const DOMAIN_CELLS_PER_MT = 2;

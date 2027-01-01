@@ -3,25 +3,25 @@
   "elements": [
     {
       "id": "Air",
-      "color": "#cfe8ff",
+      "color": "#90ee90",
       "baseTemperatureK": 293,
       "description": "Light, mobile mana. Ambient in every open space."
     },
     {
       "id": "Water",
-      "color": "#4da6ff",
+      "color": "#003153",
       "baseTemperatureK": 293,
       "description": "Fluid, cohesive mana. Carries heat and cold well."
     },
     {
       "id": "Fire",
-      "color": "#ff6b3d",
+      "color": "#ff2d20",
       "baseTemperatureK": 700,
       "description": "Hot, eager mana. Condensing it yields a burning body."
     },
     {
       "id": "Earth",
-      "color": "#b08d57",
+      "color": "#8b5a2b",
       "baseTemperatureK": 293,
       "description": "Dense, stubborn mana. Gives bodies weight."
     }

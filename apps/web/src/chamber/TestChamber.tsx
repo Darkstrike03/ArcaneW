@@ -1,10 +1,11 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { ELEMENT_IDS } from '@arcane/schema';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { DOMAIN_CELLS_PER_MT, ELEMENT_IDS } from '@arcane/schema';
 import type { AmbientSample, CastResult, Diagnostic, SpellEffect, WorldPort } from '@arcane/schema';
 import { compileSpell, runCast } from '@arcane/core';
 import { SimWorld, createSimulation } from '@arcane/sim';
 import type { Simulation } from '@arcane/sim';
-import { CanvasRenderer, paletteFromContent } from '@arcane/renderer';
+import { CanvasRenderer, createGatherPlan, paletteFromContent } from '@arcane/renderer';
+import type { ActiveGather, RenderOverlay } from '@arcane/renderer';
 import { BIOME_IDS, content, fireballSource } from './content';
 
 const palette = paletteFromContent(content);
@@ -12,6 +13,8 @@ const AMBIENT_RADIUS = 4;
 const MAX_STEPS_PER_FRAME = 10;
 const HUD_INTERVAL_MS = 100;
 const TIME_EPSILON = 1e-9;
+const DEFAULT_MP_INPUT = '50';
+const DEFAULT_MT_INPUT = '20';
 
 interface QueuedEffect {
   dueTimeSeconds: number;
@@ -22,6 +25,7 @@ interface ChamberStats {
   timeSeconds: number;
   tick: number;
   bodies: number;
+  reachCells: number;
   ambient: AmbientSample;
 }
 
@@ -38,11 +42,19 @@ function parseNonNegative(value: string): number | null {
   return parsed;
 }
 
+function formatCells(cells: number): string {
+  return Number.isInteger(cells) ? String(cells) : cells.toFixed(1);
+}
+
 function snapshot(sim: Simulation): ChamberStats {
+  const { x, y } = sim.caster;
+  const reachX = Math.max(x, sim.width - 1 - x);
+  const reachY = Math.max(y, sim.height - 1 - y);
   return {
     timeSeconds: sim.timeSeconds,
     tick: sim.tick,
     bodies: sim.bodies.length,
+    reachCells: Math.hypot(reachX, reachY),
     ambient: new SimWorld(sim).sampleAmbient(AMBIENT_RADIUS),
   };
 }
@@ -67,16 +79,20 @@ export function TestChamber() {
   const simRef = useRef<Simulation | null>(null);
   const rendererRef = useRef<CanvasRenderer | null>(null);
   const queueRef = useRef<QueuedEffect[]>([]);
+  const gathersRef = useRef<ActiveGather[]>([]);
+  const castSeqRef = useRef(0);
   const pausedRef = useRef(false);
   const biomeRef = useRef(initialBiomeId());
+  const mtRef = useRef<number | null>(parseNonNegative(DEFAULT_MT_INPUT));
+  const overlayDirtyRef = useRef(false);
   const accumulatorRef = useRef(0);
   const lastFrameRef = useRef(0);
   const lastHudRef = useRef(0);
 
   const [source, setSource] = useState(fireballSource);
   const [biomeId, setBiomeId] = useState(initialBiomeId);
-  const [mpInput, setMpInput] = useState('50');
-  const [mtInput, setMtInput] = useState('100');
+  const [mpInput, setMpInput] = useState(DEFAULT_MP_INPUT);
+  const [mtInput, setMtInput] = useState(DEFAULT_MT_INPUT);
   const [paused, setPaused] = useState(false);
   const [outcome, setOutcome] = useState<CastOutcome>({ kind: 'idle' });
   const [stats, setStats] = useState<ChamberStats | null>(null);
@@ -84,6 +100,23 @@ export function TestChamber() {
   const mp = parseNonNegative(mpInput);
   const mt = parseNonNegative(mtInput);
   const canCast = mp !== null && mt !== null;
+  const domainCells = mt !== null ? mt * DOMAIN_CELLS_PER_MT : null;
+  const preview = useMemo(() => compileSpell(source, { content }), [source]);
+
+  useEffect(() => {
+    mtRef.current = mt;
+    overlayDirtyRef.current = true;
+  }, [mt]);
+
+  const buildOverlay = useCallback(
+    (sim: Simulation): RenderOverlay => ({
+      caster: sim.caster,
+      domainRadius: (mtRef.current ?? 0) * DOMAIN_CELLS_PER_MT,
+      gathers: gathersRef.current,
+      timeSeconds: sim.timeSeconds,
+    }),
+    [],
+  );
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -93,10 +126,12 @@ export function TestChamber() {
     const sim = createSimulation(content, biomeRef.current);
     simRef.current = sim;
     queueRef.current = [];
+    gathersRef.current = [];
     accumulatorRef.current = 0;
     lastFrameRef.current = 0;
     lastHudRef.current = 0;
-    renderer.render(sim);
+    overlayDirtyRef.current = false;
+    renderer.render(sim, buildOverlay(sim));
     setStats(snapshot(sim));
 
     let raf = 0;
@@ -129,13 +164,21 @@ export function TestChamber() {
             }
             queueRef.current = remaining;
           }
+          if (gathersRef.current.length > 0) {
+            gathersRef.current = gathersRef.current.filter(
+              (gather) =>
+                activeSim.timeSeconds - gather.startTimeSeconds <
+                gather.plan.durationSeconds + TIME_EPSILON,
+            );
+          }
         }
         if (accumulatorRef.current > activeSim.dt * MAX_STEPS_PER_FRAME) {
           accumulatorRef.current = activeSim.dt * MAX_STEPS_PER_FRAME;
         }
       }
-      if (stepped) {
-        activeRenderer.render(activeSim);
+      if (stepped || overlayDirtyRef.current) {
+        overlayDirtyRef.current = false;
+        activeRenderer.render(activeSim, buildOverlay(activeSim));
         if (now - lastHudRef.current >= HUD_INTERVAL_MS) {
           lastHudRef.current = now;
           setStats(snapshot(activeSim));
@@ -146,17 +189,22 @@ export function TestChamber() {
     return () => {
       cancelAnimationFrame(raf);
     };
-  }, []);
+  }, [buildOverlay]);
 
-  const resetWorld = useCallback((nextBiome: string) => {
-    const sim = createSimulation(content, nextBiome);
-    simRef.current = sim;
-    queueRef.current = [];
-    accumulatorRef.current = 0;
-    lastFrameRef.current = 0;
-    rendererRef.current?.render(sim);
-    setStats(snapshot(sim));
-  }, []);
+  const resetWorld = useCallback(
+    (nextBiome: string) => {
+      const sim = createSimulation(content, nextBiome);
+      simRef.current = sim;
+      queueRef.current = [];
+      gathersRef.current = [];
+      accumulatorRef.current = 0;
+      lastFrameRef.current = 0;
+      overlayDirtyRef.current = true;
+      rendererRef.current?.render(sim, buildOverlay(sim));
+      setStats(snapshot(sim));
+    },
+    [buildOverlay],
+  );
 
   const handleBiomeChange = useCallback(
     (nextBiome: string) => {
@@ -210,16 +258,33 @@ export function TestChamber() {
           effect,
         });
       }
+      const domainRadius = mtValue * DOMAIN_CELLS_PER_MT;
+      if (domainRadius > 0 && result.effects.length > 0 && result.durationSeconds > 0) {
+        castSeqRef.current += 1;
+        const plan = createGatherPlan(sim, palette, {
+          caster: sim.caster,
+          radiusCells: domainRadius,
+          durationSeconds: result.durationSeconds,
+          seed: castSeqRef.current,
+        });
+        gathersRef.current.push({ plan, startTimeSeconds: castStart });
+        overlayDirtyRef.current = true;
+      }
     }
     setOutcome({ kind: 'runtime', result });
   }, [biomeId, mpInput, mtInput, source]);
+
+  const coversChamber = domainCells !== null && stats !== null && domainCells >= stats.reachCells;
 
   return (
     <section className="chamber">
       <div className="chamber-panel">
         <div className="panel-head">
           <h1>Research</h1>
-          <p className="muted">Write a spell, pick a biome, and cast it into the mana grid.</p>
+          <p className="muted">
+            Write a spell, pick a biome, and cast it into the mana grid. The dashed ring is your
+            domain: 2 cells per MT.
+          </p>
         </div>
 
         <label className="field">
@@ -231,6 +296,13 @@ export function TestChamber() {
             onChange={(event) => setSource(event.target.value)}
           />
         </label>
+        <p className={preview.ok ? 'compile-preview' : 'compile-preview error'}>
+          {preview.ok && preview.spell
+            ? `${preview.spell.name} · complexity ${preview.spell.complexity} → cast MT cost ${preview.spell.castMtCost}`
+            : preview.diagnostics[0]
+              ? `${preview.diagnostics[0].code}: ${preview.diagnostics[0].message}`
+              : 'Compile failed'}
+        </p>
 
         <div className="field-row">
           <label className="field">
@@ -341,7 +413,7 @@ export function TestChamber() {
             width={960}
             height={540}
             role="img"
-            aria-label="Mana grid"
+            aria-label="Mana grid with arcane tower and domain ring"
           />
         </div>
 
@@ -357,6 +429,12 @@ export function TestChamber() {
               <dd>{stats ? stats.bodies : '—'}</dd>
               <dt>Density</dt>
               <dd>{stats ? stats.ambient.density.toFixed(2) : '—'}</dd>
+              <dt>Domain</dt>
+              <dd>
+                {domainCells === null
+                  ? '—'
+                  : `${formatCells(domainCells)} cells${coversChamber ? ' (covers chamber)' : ''}`}
+              </dd>
             </dl>
           </div>
           <div className="hud-box">
@@ -366,9 +444,11 @@ export function TestChamber() {
                 const fraction = stats ? stats.ambient.mix[id] : 0;
                 return (
                   <div className="ambient-item" key={id}>
-                    <span className="ambient-name" style={{ color: content.elements[id].color }}>
-                      {id}
-                    </span>
+                    <span
+                      className="ambient-swatch"
+                      style={{ background: content.elements[id].color }}
+                    />
+                    <span className="ambient-name">{id}</span>
                     <span className="ambient-track">
                       <span
                         className="ambient-fill"

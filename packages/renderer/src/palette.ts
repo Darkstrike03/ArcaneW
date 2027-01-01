@@ -39,7 +39,7 @@ export function paletteFromContent(content: Pick<Content, 'elements'>): RenderPa
   }
   return {
     elements,
-    background: [7, 9, 16],
+    background: [0, 0, 0],
     hot: [255, 196, 110],
     cold: [110, 190, 255],
   };

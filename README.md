@@ -5,12 +5,19 @@ A 2D side-view pixel game built around a **programmable magic language**. Every 
 - **Design doc:** [`Arcane_World_Concept_v1.md`](./Arcane_World_Concept_v1.md)
 - **Tech stack:** [`TECH_STACK.md`](./TECH_STACK.md)
 - **Language spec:** [`docs/spec/language-v0.md`](./docs/spec/language-v0.md) (M0)
-- **Simulation spec:** [`docs/spec/simulation-v0.md`](./docs/spec/simulation-v0.md) (M2)
+- **Simulation spec:** [`docs/spec/simulation-v0.md`](./docs/spec/simulation-v0.md) (M2, M2.1)
+- **Progress tracker:** [`docs/PROGRESS.md`](./docs/PROGRESS.md) (milestones, decisions, deferred work)
 - **Play (GitHub Pages):** https://darkstrike03.github.io/ArcaneW/
 
 ## Status
 
-Early development. The magic language is implemented as a headless library and CLI (M0–M1). M2 adds the pixel mana simulation, a Canvas 2D renderer, and a web test chamber where the reference Fireball can be cast into the grid.
+Early development. Milestones M0–M2 are implemented, plus the **M2.1 visual refinement pass** of the pixel prototype:
+
+- **M0–M1:** rune language v0 — parser, macros, `SpellIR`, validator, deterministic runtime, cost model, CLI (`@arcane/schema`, `@arcane/core`, `@arcane/cli`).
+- **M2:** pixel mana simulation (`@arcane/sim`), pure Canvas 2D renderer (`@arcane/renderer`), and the Research test chamber in `apps/web` where the reference Fireball casts into the grid.
+- **M2.1 (current):** black chamber with the mana/magicule visibility rule, caster domain ring (`2 cells per MT`), new element colors, arcane tower at the caster, live compile preview, gather-pixel cast animation, and a thermal-ramp Fireball (white core → bright yellow → chrome yellow → bright red rim).
+
+**Next:** M3 — Research editor (rune pipeline UI, spellbook). Deferred simulation ideas (magicule bond recombination, chaotic biome, physical channeling, real-world fire physics, out-of-domain control loss/gravity) are tracked in [`docs/spec/simulation-v0.md`](./docs/spec/simulation-v0.md) §10.1; implemented changes are logged in §11 and in [`docs/PROGRESS.md`](./docs/PROGRESS.md).
 
 ## Repository layout
 

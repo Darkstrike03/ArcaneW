@@ -291,6 +291,7 @@ castMtCost = ceil(complexity * 0.5)
 - **Research capacity gate (compile time):** if `--mt-capacity` (default `100` in the CLI; none for library callers unless passed) is set and `complexity > mtCapacity`, compilation fails with `MT_EXCEEDED`.
 - **Casting gate (runtime):** available `mt` must be at least `castMtCost`, otherwise `MT_EXHAUSTED`.
 - MT recovery over time is an arena (M6) mechanic; a single v0 cast does not recover MT.
+- **Domain range (simulation, M2.1):** the caster's available MT also sets the radius of the caster's control zone (domain) in the simulation: `2` grid cells per MT (`DOMAIN_CELLS_PER_MT` in `@arcane/schema`). See [`simulation-v0.md`](./simulation-v0.md) §2.2. This does not change complexity or cast MT cost.
 
 **Fireball:** `DRAW` 4.0 (`2 + 0.5×4`) + `FILTER` 3 + `TOPUP` 4 + `CONDENSE` 8.0 (`4 + 0.5×3 + 0.25×10`) + `HEAT` 2 + `PROPEL` 2 + `RELEASE` 3 = **complexity 26.0** → **cast MT cost 13**.
 
