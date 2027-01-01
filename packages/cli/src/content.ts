@@ -23,5 +23,6 @@ export function loadContent(contentDir: string): Content {
     elements: readJson(contentDir, 'elements.json'),
     biomes: readJson(contentDir, 'biomes.json'),
     runes: readJson(contentDir, 'runes.json'),
+    world: readJson(contentDir, 'world.json'),
   });
 }

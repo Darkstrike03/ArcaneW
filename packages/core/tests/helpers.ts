@@ -3,10 +3,11 @@ import type { AmbientSample, BiomeSpec, CastResult, Content, ElementId, SpellEff
 import biomes from '../../../content/biomes.json';
 import elements from '../../../content/elements.json';
 import runes from '../../../content/runes.json';
+import world from '../../../content/world.json';
 import { compileSpell, runCast } from '../src';
 import type { CastOptions } from '../src';
 
-export const content: Content = parseContent({ elements, biomes, runes });
+export const content: Content = parseContent({ elements, biomes, runes, world });
 
 export class TestWorld implements WorldPort {
   readonly effects: SpellEffect[] = [];

@@ -1,0 +1,44 @@
+import type { SimCore } from './state';
+import { runAmbient } from './phases/ambient';
+import { runBodyMotion } from './phases/bodyMotion';
+import { runCommit } from './phases/commit';
+import { runDeposits } from './phases/deposits';
+import { runDiffusion } from './phases/diffusion';
+
+export const PHASE_SLOTS = [
+  'ambient',
+  'diffusion',
+  'attraction',
+  'stratification',
+  'binding',
+  'reaction',
+  'channel',
+  'bodyMotion',
+  'tailMotion',
+  'deposits',
+  'commit',
+] as const;
+
+export type PhaseSlot = (typeof PHASE_SLOTS)[number];
+export type PhaseSystem = (core: SimCore) => void;
+
+export interface PhaseEntry {
+  readonly slot: PhaseSlot;
+  readonly run: PhaseSystem;
+}
+
+export function createPipeline(): readonly PhaseEntry[] {
+  return [
+    { slot: 'ambient', run: runAmbient },
+    { slot: 'diffusion', run: runDiffusion },
+    { slot: 'bodyMotion', run: runBodyMotion },
+    { slot: 'deposits', run: runDeposits },
+    { slot: 'commit', run: runCommit },
+  ];
+}
+
+export function runPipeline(phases: readonly PhaseEntry[], core: SimCore): void {
+  for (const phase of phases) {
+    phase.run(core);
+  }
+}

@@ -2,11 +2,23 @@ import { z } from 'zod';
 import { ELEMENT_IDS, ElementIdSchema, RUNE_KINDS, RUNE_NAMES } from './ids';
 import type { ElementId, RuneName } from './ids';
 
+export const ElementTailSpecSchema = z.object({
+  followFactor: z.number().min(0),
+  backFactor: z.number().min(0),
+  verticalAccelCellsPerS2: z.number(),
+  ttlMs: z.number().positive(),
+});
+export type ElementTailSpec = z.infer<typeof ElementTailSpecSchema>;
+
 export const ElementSpecSchema = z.object({
   id: ElementIdSchema,
   color: z.string().min(1),
   baseTemperatureK: z.number().min(0),
   description: z.string().default(''),
+  weight: z.number().positive(),
+  attractedTo: ElementIdSchema,
+  diffusionPerTick: z.number().min(0).max(0.25),
+  tail: ElementTailSpecSchema,
 });
 export type ElementSpec = z.infer<typeof ElementSpecSchema>;
 
@@ -22,8 +34,49 @@ export const BiomeSpecSchema = z.object({
   name: z.string().min(1),
   density: z.number().positive(),
   mix: BiomeMixSchema,
+  chaotic: z.boolean().default(false),
 });
 export type BiomeSpec = z.infer<typeof BiomeSpecSchema>;
+
+export const WorldSpecSchema = z.object({
+  version: z.literal(1),
+  gravityCellsPerS2: z.number().min(0),
+  magicule: z.object({
+    minUnitPerElement: z.number().positive(),
+    bindRatePerSecond: z.number().min(0),
+    freeDrawWeight: z.number().min(0).max(1),
+    attractionDriftPerSecond: z.number().min(0),
+  }),
+  buoyancy: z.object({
+    thermalExpansionPerK: z.number().min(0),
+    minEffectiveWeight: z.number().positive(),
+    looseDragPerSecond: z.number().positive(),
+    maxSettleSpeedCellsPerS: z.number().positive(),
+  }),
+  body: z.object({
+    dragPerSecond: z.number().min(0),
+    shedPerSecond: z.number().min(0),
+    heatContactPerSecond: z.number().min(0),
+    pixelsPerMassUnit: z.number().positive(),
+  }),
+  domain: z.object({
+    controlAccelCellsPerS2: z.number().min(0),
+  }),
+  tail: z.object({
+    dragPerSecond: z.number().min(0),
+    depositPerSecond: z.number().min(0),
+    maxSpeedCellsPerS: z.number().positive(),
+    flickerCells: z.number().min(0),
+  }),
+  ambient: z.object({
+    relaxPerSecond: z.number().min(0),
+    temperatureRelaxPerSecond: z.number().min(0),
+  }),
+  thermal: z.object({
+    diffusionPerTick: z.number().min(0).max(0.25),
+  }),
+});
+export type WorldSpec = z.infer<typeof WorldSpecSchema>;
 
 export const RuneMetaSchema = z.object({
   id: z.enum(RUNE_NAMES),
@@ -40,12 +93,14 @@ const RawContentSchema = z.object({
   elements: z.object({ version: z.literal(1), elements: z.array(ElementSpecSchema).min(1) }),
   biomes: z.object({ version: z.literal(1), biomes: z.array(BiomeSpecSchema).min(1) }),
   runes: z.object({ version: z.literal(1), runes: z.array(RuneMetaSchema).min(1) }),
+  world: WorldSpecSchema,
 });
 
 export interface Content {
   elements: Record<ElementId, ElementSpec>;
   biomes: Record<string, BiomeSpec>;
   runes: Record<RuneName, RuneMeta>;
+  world: WorldSpec;
 }
 
 export class ContentError extends Error {
@@ -90,6 +145,22 @@ export function parseContent(raw: unknown): Content {
     if (total <= 0) {
       throw new ContentError(`Biome "${biome.id}" has an empty elemental mix`);
     }
+    for (const id of ELEMENT_IDS) {
+      if (biome.mix[id] <= 0) {
+        throw new ContentError(`Biome "${biome.id}" must contain every element (missing ${id})`);
+      }
+    }
+    const minUnit = data.world.magicule.minUnitPerElement;
+    if (!biome.chaotic) {
+      for (const id of ELEMENT_IDS) {
+        const ambient = biome.density * (biome.mix[id] / total);
+        if (ambient < minUnit) {
+          throw new ContentError(
+            `Biome "${biome.id}" ambient ${id} concentration ${ambient} is below the magicule binding floor ${minUnit}`,
+          );
+        }
+      }
+    }
     biomes[biome.id] = biome;
   }
 
@@ -106,7 +177,7 @@ export function parseContent(raw: unknown): Content {
     }
   }
 
-  return { elements, biomes, runes };
+  return { elements, biomes, runes, world: data.world };
 }
 
 export function normalizedMix(biome: BiomeSpec): Record<ElementId, number> {

@@ -20,6 +20,7 @@ export interface PhysicsParams {
   pixelsPerMassUnit: number;
 }
 
+/** Test/fallback defaults mirroring `content/world.json` and `content/elements.json`. */
 export const DEFAULT_PHYSICS: PhysicsParams = {
   ambientRelaxPerSecond: 0.25,
   thermalDiffusionPerTick: 0.12,

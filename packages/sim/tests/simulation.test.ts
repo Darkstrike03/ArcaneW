@@ -5,6 +5,7 @@ import { compileSpell, runCast } from '@arcane/core';
 import biomes from '../../../content/biomes.json';
 import elements from '../../../content/elements.json';
 import runes from '../../../content/runes.json';
+import world from '../../../content/world.json';
 import {
   DEFAULT_SIM_HEIGHT,
   DEFAULT_SIM_WIDTH,
@@ -14,7 +15,7 @@ import {
 import type { PhysicsParams } from '../src';
 import type { Simulation } from '../src';
 
-const content: Content = parseContent({ elements, biomes, runes });
+const content: Content = parseContent({ elements, biomes, runes, world });
 
 const FIREBALL_SOURCE = `
 word LAUNCH(mass, speed) =

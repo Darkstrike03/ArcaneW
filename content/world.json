@@ -1,0 +1,38 @@
+{
+  "version": 1,
+  "gravityCellsPerS2": 9.8,
+  "magicule": {
+    "minUnitPerElement": 0.1,
+    "bindRatePerSecond": 0.5,
+    "freeDrawWeight": 0.5,
+    "attractionDriftPerSecond": 0.35
+  },
+  "buoyancy": {
+    "thermalExpansionPerK": 0.0005,
+    "minEffectiveWeight": 0.05,
+    "looseDragPerSecond": 2.0,
+    "maxSettleSpeedCellsPerS": 4.0
+  },
+  "body": {
+    "dragPerSecond": 0.05,
+    "shedPerSecond": 0.12,
+    "heatContactPerSecond": 2.0,
+    "pixelsPerMassUnit": 12
+  },
+  "domain": {
+    "controlAccelCellsPerS2": 12.0
+  },
+  "tail": {
+    "dragPerSecond": 2.0,
+    "depositPerSecond": 0.8,
+    "maxSpeedCellsPerS": 4.0,
+    "flickerCells": 0.6
+  },
+  "ambient": {
+    "relaxPerSecond": 0.25,
+    "temperatureRelaxPerSecond": 0.08
+  },
+  "thermal": {
+    "diffusionPerTick": 0.12
+  }
+}

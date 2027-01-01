@@ -5,25 +5,61 @@
       "id": "Air",
       "color": "#90ee90",
       "baseTemperatureK": 293,
-      "description": "Light, mobile mana. Ambient in every open space."
+      "description": "Light, mobile mana. Ambient in every open space.",
+      "weight": 0.25,
+      "attractedTo": "Fire",
+      "diffusionPerTick": 0.06,
+      "tail": {
+        "followFactor": 0,
+        "backFactor": 0.15,
+        "verticalAccelCellsPerS2": -12,
+        "ttlMs": 700
+      }
     },
     {
       "id": "Water",
       "color": "#003153",
       "baseTemperatureK": 293,
-      "description": "Fluid, cohesive mana. Carries heat and cold well."
+      "description": "Fluid, cohesive mana. Carries heat and cold well.",
+      "weight": 1.0,
+      "attractedTo": "Air",
+      "diffusionPerTick": 0.03,
+      "tail": {
+        "followFactor": 0.3,
+        "backFactor": 0,
+        "verticalAccelCellsPerS2": 3,
+        "ttlMs": 1500
+      }
     },
     {
       "id": "Fire",
       "color": "#ff2d20",
       "baseTemperatureK": 700,
-      "description": "Hot, eager mana. Condensing it yields a burning body."
+      "description": "Hot, eager mana. Condensing it yields a burning body.",
+      "weight": 0.75,
+      "attractedTo": "Earth",
+      "diffusionPerTick": 0.05,
+      "tail": {
+        "followFactor": 0,
+        "backFactor": 0.35,
+        "verticalAccelCellsPerS2": -16,
+        "ttlMs": 1000
+      }
     },
     {
       "id": "Earth",
       "color": "#8b5a2b",
       "baseTemperatureK": 293,
-      "description": "Dense, stubborn mana. Gives bodies weight."
+      "description": "Dense, stubborn mana. Gives bodies weight.",
+      "weight": 2.0,
+      "attractedTo": "Water",
+      "diffusionPerTick": 0.015,
+      "tail": {
+        "followFactor": 0.1,
+        "backFactor": 0,
+        "verticalAccelCellsPerS2": 4,
+        "ttlMs": 800
+      }
     }
   ]
 }

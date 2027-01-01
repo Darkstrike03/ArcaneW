@@ -5,6 +5,7 @@ import { createSimulation } from '@arcane/sim';
 import biomes from '../../../content/biomes.json';
 import elements from '../../../content/elements.json';
 import runes from '../../../content/runes.json';
+import world from '../../../content/world.json';
 import {
   createGatherPlan,
   drawGatherLayer,
@@ -15,7 +16,7 @@ import {
 } from '../src';
 import type { RenderPalette, RenderState } from '../src';
 
-const content: Content = parseContent({ elements, biomes, runes });
+const content: Content = parseContent({ elements, biomes, runes, world });
 
 const testPalette: RenderPalette = {
   elements: {
