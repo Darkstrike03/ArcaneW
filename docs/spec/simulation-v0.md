@@ -523,6 +523,15 @@ these are absorbed by the approved **World Core v1** plan
 
 ## 11. Change log
 
+- **World Core v1 Phase 3.2 (2027-01-01):** magicule binding and the
+  attraction cycle are active (`attraction` → `binding` between diffusion
+  and body motion; see `world-core-v1.md` M-1–M-6). Added the shipped
+  chaotic biome `chaos` (density 10, equal four-element mix, free-only
+  mana). `sampleAmbient` weights bound magicules at 1.0 and free particles
+  at 0.5, so Chaos samples at density 5; Fireball resonance there is
+  13.5 MP/s (MP 0 fails `INSUFFICIENT_RESONANCE`, MP 50 spends 17.55 MP in
+  13 ticks). Non-chaotic cast numbers are unchanged; all-bound reset keeps
+  their samples at density 10. Renderer unchanged.
 - **World Core v1 Phase 3.1 (2027-01-01):** simulation behavior is now
   implemented from [`world-core-v1.md`](./world-core-v1.md). Bodies receive
   full gravity (9.8 cells/s²) plus linear drag with semi-implicit Euler and

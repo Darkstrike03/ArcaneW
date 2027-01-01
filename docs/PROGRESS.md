@@ -1,7 +1,7 @@
 # Arcane World — Progress Tracker
 
-Last updated: **2027-01-01** (after World Core v1 Phase 3.1 — gravity,
-body drag, domain control; Phase 2 backbone landed earlier).
+Last updated: **2027-01-01** (after World Core v1 Phase 3.2 — magicule
+binding, attraction cycle, bound-weighted sampling, shipped chaotic biome).
 
 This file is the quickest way to see where the project is, what was just
 done, and what comes next. Specifications stay in `docs/spec/`; plans in
@@ -18,7 +18,7 @@ and [`world-core-v1.md`](./plans/world-core-v1.md).
 | M2 — Pixel prototype | pixel mana simulation, Canvas 2D renderer, web test chamber | Done |
 | M2.1 — Visual refinement | magicules, black chamber, domain ring, tower/gather visuals, thermal ramp | Done |
 | **M3 — Research editor** | React Flow rune editor, editable source, inspector, spellbook, glyph kinds | **Done (current)** |
-| **World Core v1** | lock world simulation rules: canon spec, phase-pipeline sim, gravity/domain, magicule pools + cycle, stratification, tails | **In progress — Phases 0–2 done; Phase 3 slice 1 (gravity/domain) done; slice 2 next** |
+| **World Core v1** | lock world simulation rules: canon spec, phase-pipeline sim, gravity/domain, magicule pools + cycle, stratification, tails | **In progress — Phases 0–2 done; Phase 3 slices 1–2 done; slice 3 (stratification) next** |
 | M4 — Shapes | SVG spell board, planar-graph compiler → same IR | Planned (after World Core v1) |
 | M5 — Created Magic | style schemas, palette evaluation in renderer | Planned |
 | M6 — Arena | ArenaMap schema, LDtk converter, entities/statuses, MT casting | Planned |
@@ -29,7 +29,7 @@ and [`world-core-v1.md`](./plans/world-core-v1.md).
 - Monorepo: `@arcane/schema`, `@arcane/core`, `@arcane/sim`,
   `@arcane/renderer`, `@arcane/cli`, `apps/web`, `content/`, `docs/spec/`,
   `docs/plans/`, `docs/notes/`.
-- Tests: 14 Vitest files, 161 tests (schema, core, sim, renderer, cli,
+- Tests: 15 Vitest files, 174 tests (schema, core, sim, renderer, cli,
   web editor-logic).
 - Checks: `npm run typecheck`, `npm test`, `npm run build`.
 - Web app: Vite + React, Research editor + test chamber live at
@@ -40,8 +40,12 @@ and [`world-core-v1.md`](./plans/world-core-v1.md).
   (Phase 3.1): with chamber-default `MT = 20` (domain 40) the body sustains
   release velocity and expires on tick 30 at `(68, 45)`; with `MT = 0` it
   is ballistic and hits the bottom boundary on tick 30 at
-  `(65.3403, 85.9454)` (velocity `(10.3246, 27.3647)`). Slice 3.2 may
-  re-baseline cast numbers through bound-weighted sampling.
+  `(65.3403, 85.9454)` (velocity `(10.3246, 27.3647)`). Phase 3.2 left
+  non-chaotic cast numbers unchanged (all-bound reset samples at density
+  10); the new shipped chaotic biome **Chaos** samples at density 5
+  (`freeDrawWeight = 0.5`), so Fireball there needs 13.5 MP/s resonance:
+  MP 0 fails `INSUFFICIENT_RESONANCE`, MP 50 succeeds in 13 ticks spending
+  17.55 MP / 13 MT for the same 10.4-mass body.
 - World Core v1 canon is written: [`docs/spec/world-core-v1.md`](./spec/world-core-v1.md)
   (rule ledger W/C/M/G/D/B/T/E/X, canonical tick order, constants tables,
   invariants I1–I12). It supersedes `simulation-v0.md` for simulation
@@ -66,8 +70,21 @@ and [`world-core-v1.md`](./plans/world-core-v1.md).
   `spawnSpeed = 0` body or applies at `MT = 0`. `Simulation` accepts `mt`
   and exposes `mt`/`domainRadius`/`setMt`; TestChamber feeds its live MT
   input into the sim. Shedding still uses the v0 disk deposit as a stand-in
-  until tail parcels (slice 3.4). No attraction, stratification, binding,
-  or tail parcels yet.
+  until tail parcels (slice 3.4).
+- World Core v1 Phase 3.2 landed (`da0e817`): `attraction` and `binding`
+  phases are active between diffusion and body motion, so the live pipeline
+  is `ambient → diffusion → attraction → binding → bodyMotion → deposits →
+  commit`. Attraction drifts free particles conservatively (simultaneous,
+  edge-clamped) toward higher 4-neighbor totals of their `attractedTo`
+  element; bound magicules never drift. Binding moves 5%/tick of every free
+  pool to bound in non-chaotic cells where all four are `>= 0.1`, is skipped
+  in chaotic biomes, and is followed by the M-2 stability scan (pools that
+  would form below the floor unbind). Content adds shipped biome `chaos`
+  (Chaos, density 10, equal 25% mix, `chaotic: true`, ambient weight 1.0,
+  394.75 K); its reset is free-only. `sampleAmbient` is bound-weighted
+  (`bound + 0.5 × free`), remains a pure read, and falls back to biome
+  targets when no effective mana is present. No stratification or tail
+  parcels yet.
 
 ### M3 delivered
 
@@ -194,11 +211,8 @@ Approved decisions:
 
 ## Next up
 
-1. **World Core v1** (current): Phases 0–2 and Phase 3 slice 1 are done.
+1. **World Core v1** (current): Phases 0–2 and Phase 3 slices 1–2 are done.
    Next:
-   - Phase 3 slice 2: magicule binding/recombination (M-1/M-2, chaotic
-     suppression), attraction cycle (M-3), bound-weighted `sampleAmbient`
-     (M-6), chaotic biome content entry (E-3); re-baseline resonance numbers;
    - Phase 3 slice 3: vertical stratification / buoyancy flux (G-2, E-2);
    - Phase 3 slice 4: physical tail parcels in sim + renderer (T-1–T-3);
    - Phase 4: invariant suite, CLI scenarios, HUD/docs, tag World Core
@@ -207,6 +221,18 @@ Approved decisions:
    `simulation-v0.md` §10.1 and `world-core-v1.md` §11 for deferred items).
 
 ## Session log
+
+- **2027-01-01 — World Core v1 Phase 3.2 (`da0e817`):** `attraction.ts`
+  (M-3) + `binding.ts` (M-1/M-2/M-4) wired into the pipeline; M-6
+  `sampleAmbient` bound weighting; shipped `chaos` biome in
+  `content/biomes.json`; new `magicule.test.ts` (12 tests: binding ratio and
+  floor stop, missing-element skip, threshold stabilization, chaotic
+  suppression/carried bound/free-only evolution, attraction cycle for all
+  four pairs, edge clamp, bound-not-drifted, drift-back recombination, M-6
+  bound/free weighting + pure read + fallback + Chaos sampling); Chaos
+  Fireball resonance integration test; pool M-2 tests isolated from
+  attraction; schema tests for Chaos. 161 → 174 tests; typecheck/test/build
+  green.
 
 - **2027-01-01 — World Core v1 Phase 3.1 (`7f62f0f`):** gravity + drag +
   semi-implicit Euler and domain control in `bodyMotion`; `Simulation`

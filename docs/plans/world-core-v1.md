@@ -1,8 +1,9 @@
 # World Core v1 — Plan & Decisions
 
 - **Status:** Approved 2027-01-01; Phases 0–2 complete (M3 closed, canon spec
-  written, sim pipeline backbone landed); Phase 3 in progress (slice 1
-  gravity/domain/body control done); next is slice 2 (magicule pools + cycle)
+  written, sim pipeline backbone landed); Phase 3 in progress (slices 1–2
+  done: gravity/domain/body control and magicule pools/cycle/sampling); next
+  is slice 3 (vertical stratification)
 - **Goal:** Perfect the core world simulation and lock its rules so every future
   rule is an addition on a stable backbone.
 - **Source notes:** [`docs/notes/developers-musing.md`](../notes/developers-musing.md)
@@ -119,7 +120,19 @@ language/editor untouched. Landed as `f8238c8`:
    Tests: `gravity.test.ts` (gravity on all bodies, drag/Euler, domain
    radius, sustain, loss/re-acquire, clamp, Fireball reference).
 2. Explicit free/bound magicule pools + attraction-cycle binding/recombination
-   + "chaotic" biome; define what `sampleAmbient`/`DRAW` reads.
+   + "chaotic" biome; define what `sampleAmbient`/`DRAW` reads. — **done
+   (`da0e817`)**: `attraction` (M-3: conservative simultaneous free-particle
+   drift toward `attractedTo` total gradients, edge-clamped, bound never
+   drifted) and `binding` (M-1/M-2/M-4: non-chaotic cells with all
+   `free[e] >= U` move `0.05` of free to bound, stability scan unbinds
+   sub-floor pools, skipped in chaotic biomes) active between diffusion and
+   body motion. Shipped `chaos` biome (density 10, equal mix, `chaotic: true`,
+   ambient weight 1.0, 394.75 K); reset free-only. `sampleAmbient` (M-6)
+   weights bound 1.0 / free `freeDrawWeight` 0.5, pure read, biome fallback.
+   Fireball non-chaotic numbers unchanged; Chaos samples at density 5 and
+   needs 13.5 MP/s resonance (17.55 MP / 13 MT at MP 50; MP 0 fails).
+   Tests: `magicule.test.ts` (12 tests) + pool/transport/schema updates;
+   15 files / 174 tests.
 3. Vertical equilibrium/stratification of loose mana (Earth-rich down, Air-rich
    up).
 4. Element-driven tails in sim + renderer (fire flickers up/against force,
@@ -139,6 +152,6 @@ then tag "World Core v1.0" and resume M4/M5/M6 on top of it.
 | Phase 0 | Close M3 docs + commit + push + CI/Pages | Done (`f8b994a`) |
 | Phase 1 | Rules canon `docs/spec/world-core-v1.md` | Done (`0478ebb`) |
 | Phase 2 | `@arcane/sim` phase-pipeline backbone | Done (`f8238c8`) |
-| Phase 3 | Locked laws in slices (v1: gravity/domain, magicule pools + cycle, stratification, tails) | In progress — slice 1 done (`7f62f0f`); slice 2 next |
+| Phase 3 | Locked laws in slices (v1: gravity/domain, magicule pools + cycle, stratification, tails) | In progress — slices 1–2 done (`7f62f0f`, `da0e817`); slice 3 next |
 | Phase 4 | Freeze & verify, docs, tag | Pending |
 | v1.1 | Fire/thermal chemistry | Deferred |

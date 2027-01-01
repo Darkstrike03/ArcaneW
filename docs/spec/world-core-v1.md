@@ -1,6 +1,6 @@
 # Arcane World — World Core v1 Specification
 
-- **Status:** Canon v1.0 (rules locked 2027-01-01; Phase 2 backbone and Phase 3.1 gravity/domain/body control implemented; remaining laws land in Phases 3–4 of [`docs/plans/world-core-v1.md`](../plans/world-core-v1.md))
+- **Status:** Canon v1.0 (rules locked 2027-01-01; Phase 2 backbone, Phase 3.1 gravity/domain/body control, and Phase 3.2 magicule pools/cycle/sampling implemented; remaining laws land in Phases 3.3–4 of [`docs/plans/world-core-v1.md`](../plans/world-core-v1.md))
 - **Scope:** The world simulation after M3: ontology (free particles, bound magicules, bodies, tails, domain), locked physical laws, canonical tick order, content tables and constants, conservation/determinism invariants, extension model, and the compatibility contract with the language, editor, and renderer.
 - **Authority:** Where this spec and [`simulation-v0.md`](./simulation-v0.md) differ, **this spec wins** for simulation behavior. `simulation-v0.md` remains the historical M2/M2.1 record and still governs renderer pixel styling (§8 there) until amended.
 - **Related:** [`simulation-v0.md`](./simulation-v0.md) (M2/M2.1 prototype), [`language-v0.md`](./language-v0.md) (runtime, `WorldPort`, cost model), [`research-v0.md`](./research-v0.md) (editor), [`docs/plans/world-core-v1.md`](../plans/world-core-v1.md) (approved decisions and phases), [`docs/notes/developers-musing.md`](../notes/developers-musing.md) (raw design notes)
@@ -397,7 +397,7 @@ mutating simulation state.
 `ambientTemperatureK = sum_e mix[e] * baseTemperatureK[e]`;
 `ambientWeight = sum_e mix[e] * weight[e]`. Initial/reset state per §3.
 Shipped derived values: Hell weight 0.8225 (temp 618.6 K), Temperate 0.975
-(374.4 K), Ice 1.125 (301.14 K).
+(374.4 K), Ice 1.125 (301.14 K), Chaos 1.0 (394.75 K).
 
 **E-2 — Emergent equilibrium.** Vertical stratification is emergent: gravity
 + buoyancy flux (G-2), relaxation toward the uniform biome target (M-5), and
@@ -492,7 +492,10 @@ Existing fields (`id`, `color`, `baseTemperatureK`, `description`) stay.
 - Optional `chaotic: boolean` (default `false`). All biome mixes must keep
   `mix[e] > 0` for every element; non-chaotic biomes must satisfy
   `density * mix[e] >= U` for every element. Existing shipped biomes already
-  satisfy both (Ice Fire = 0.2).
+  satisfy both (Ice Fire = 0.2). First shipped chaotic biome (E-3):
+  `chaos` — name Chaos, `density: 10`, `chaotic: true`, mix
+  `{ Air: 25, Water: 25, Fire: 25, Earth: 25 }` (weight 1.0, ambient
+  temperature 394.75 K).
 
 **Calibration rule:** the initial values above are the v1.0 starting point
 for Phase 3 implementation. Tuning during Phase 3 is allowed, but each change
@@ -683,11 +686,17 @@ multiple biomes, MT values, and spell compositions.
      slot.
 - **Reference numbers:** Fireball (Temperate) cast numbers remain 15.6 MP /
   13 MT, 13 ticks, 10.4-mass 900 K body at velocity (12, 0), radius ≈ 3.639
-  cells (slice 2 may re-baseline them via bound-weighted sampling). Slice 1
-  re-baselined the trajectory on the 160×90 grid: with chamber-default
-  `MT = 20` (domain radius 40) the body stays controlled for its full 3 s
-  lifetime, expires on tick 30 at `(68, 45)` with velocity `(12, 0)`; with
-  `MT = 0` it is ballistic and leaves via the bottom boundary on tick 30 at
+  cells: shipped non-chaotic biomes reset all-bound, so M-6 samples them at
+  full density (slice 2 did not re-baseline Temperate/Hell/Ice; Hell stays
+  0 MP). Chaotic-biome re-baseline (slice 2): `sampleAmbient(r=4)` in Chaos
+  returns density 5 (10 × `freeDrawWeight` 0.5) and equal 0.25 mix; Fireball
+  there draws 1.25 Fire/s, TOPUP needs 13.5 MP/s resonance (MP 0 fails
+  `INSUFFICIENT_RESONANCE`), and MP 50 succeeds in 13 ticks spending
+  17.55 MP / 13 MT for the same 10.4-mass body. Slice 1 re-baselined the
+  Temperate trajectory on the 160×90 grid: with chamber-default `MT = 20`
+  (domain radius 40) the body stays controlled for its full 3 s lifetime,
+  expires on tick 30 at `(68, 45)` with velocity `(12, 0)`; with `MT = 0`
+  it is ballistic and leaves via the bottom boundary on tick 30 at
   `(65.3403, 85.9454)` with velocity `(10.3246, 27.3647)`. Recorded in §12
   and `simulation-v0.md` §11.
 
@@ -716,6 +725,35 @@ multiple biomes, MT values, and spell compositions.
 
 ## 12. Change log
 
+- **2027-01-01 — Phase 3.2 implementation (`da0e817`):** magicule pools and
+  attraction cycle active; pipeline slots are now `ambient` → `diffusion` →
+  `attraction` → `binding` → `bodyMotion` → `deposits` → `commit`.
+  `attraction` (M-3): free particles drift fraction
+  `min(1, attractionDriftPerSecond * dt)` toward 4-neighbor gradients of
+  their `attractedTo[e]` total, proportionally to positive gradients,
+  simultaneous across elements, conservative, edge-clamped; bound magicules
+  are never drifted. `binding` (M-1, M-2, M-4): in non-chaotic cells where
+  every `free[e] >= U`, fraction `min(1, bindRatePerSecond * dt)` of each
+  free pool moves to bound (free drops, total unchanged, bound ratio
+  preserved); skipped entirely in chaotic biomes; followed by the M-2
+  stability scan (a batch whose bound pool would sit below U unbinds back to
+  free, so cells starting at the minimal floor remain a stable free
+  fixed point). Shipped chaotic biome `chaos` (Chaos, density 10, equal
+  25/25/25/25 mix, ambient weight 1.0, ambient temperature 394.75 K); reset
+  there is free-only. `sampleAmbient` (M-6) now reads
+  `bound + freeDrawWeight * free` (bound counts 2× free), stays a pure read,
+  and falls back to biome targets when the circle has no effective mana.
+  Fireball cast numbers in shipped non-chaotic biomes are unchanged
+  (all-bound reset). Chaos re-baseline: sampled density 5, mix 0.25 each;
+  `DRAW r=4` yields 1.25 Fire/s; `TOPUP(Fire, min=8)` resonance is
+  13.5 MP/s, so MP 0 fails `INSUFFICIENT_RESONANCE` and MP 50 casts in 13
+  ticks spending 17.55 MP / 13 MT. Tests: 15 files / 174 tests (new
+  `magicule.test.ts` covers binding ratios/stop floor/threshold
+  stabilization, chaotic binding suppression and free-only evolution,
+  attraction cycle + edge clamp + bound-not-drifted + recombination,
+  M-6 weighted sampling, pure-read, fallback, and Chaos sampling; M-2 pool
+  tests isolated from attraction where needed; Fireball Chaos resonance
+  integration).
 - **2027-01-01 — Phase 3.1 implementation (`7f62f0f`):** gravity, body
   drag, semi-implicit Euler, and domain control landed in `bodyMotion`
   (G-1, G-3, G-4, D-1–D-3, B-1, B-2, B-3). `Simulation` takes `mt` and
