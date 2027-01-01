@@ -1,0 +1,14 @@
+import { elementParam, makeFlow, zeroRates } from './helpers';
+import type { RuneDefinition } from './types';
+
+export const filterRune: RuneDefinition = {
+  name: 'FILTER',
+  kind: 'flow',
+  params: [{ name: 'element', type: 'element', required: true }],
+  computeFlow(params, _ctx, input) {
+    const element = elementParam(params, 'element');
+    const rates = zeroRates();
+    rates[element] = input.rates[element];
+    return { output: makeFlow(rates), mpPerSecond: 0, resonanceMpPerSecond: 0 };
+  },
+};

@@ -1,0 +1,17 @@
+// Fireball — the reference spell of Arcane World v0.
+//
+// Draws ambient mana, keeps the Fire, tops it up to 8 Fire/s if the biome
+// cannot supply that much, condenses a 10-unit body, heats it by 200 K,
+// launches it forward, and releases it as a projectile.
+
+word LAUNCH(mass, speed) =
+  CONDENSE(density=3, mass=mass)
+  |> HEAT(+200)
+  |> PROPEL(AIM, speed=speed)
+  |> RELEASE(projectile, life=3s)
+
+spell Fireball =
+  DRAW(r=4)
+  |> FILTER(Fire)
+  |> TOPUP(Fire, min=8)
+  |> LAUNCH(mass=10, speed=12)

@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "biomes": [
+    {
+      "id": "hell",
+      "name": "Hell",
+      "density": 10,
+      "mix": { "Air": 9, "Water": 2, "Fire": 80, "Earth": 9 }
+    },
+    {
+      "id": "temperate",
+      "name": "Temperate",
+      "density": 10,
+      "mix": { "Air": 30, "Water": 25, "Fire": 20, "Earth": 25 }
+    },
+    {
+      "id": "ice",
+      "name": "Ice",
+      "density": 10,
+      "mix": { "Air": 20, "Water": 50, "Fire": 2, "Earth": 28 }
+    }
+  ]
+}
