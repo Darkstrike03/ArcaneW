@@ -1,6 +1,6 @@
 # Arcane World — World Core v1 Specification
 
-- **Status:** Canon v1.0 (rules locked 2027-01-01; Phase 2 backbone implemented, Phase 3 laws land in Phases 3–4 of [`docs/plans/world-core-v1.md`](../plans/world-core-v1.md))
+- **Status:** Canon v1.0 (rules locked 2027-01-01; Phase 2 backbone and Phase 3.1 gravity/domain/body control implemented; remaining laws land in Phases 3–4 of [`docs/plans/world-core-v1.md`](../plans/world-core-v1.md))
 - **Scope:** The world simulation after M3: ontology (free particles, bound magicules, bodies, tails, domain), locked physical laws, canonical tick order, content tables and constants, conservation/determinism invariants, extension model, and the compatibility contract with the language, editor, and renderer.
 - **Authority:** Where this spec and [`simulation-v0.md`](./simulation-v0.md) differ, **this spec wins** for simulation behavior. `simulation-v0.md` remains the historical M2/M2.1 record and still governs renderer pixel styling (§8 there) until amended.
 - **Related:** [`simulation-v0.md`](./simulation-v0.md) (M2/M2.1 prototype), [`language-v0.md`](./language-v0.md) (runtime, `WorldPort`, cost model), [`research-v0.md`](./research-v0.md) (editor), [`docs/plans/world-core-v1.md`](../plans/world-core-v1.md) (approved decisions and phases), [`docs/notes/developers-musing.md`](../notes/developers-musing.md) (raw design notes)
@@ -681,11 +681,15 @@ multiple biomes, MT values, and spell compositions.
      (deterministic flicker).
   5. **v1.1 (deferred):** fire/thermal chemistry in the reserved `reaction`
      slot.
-- **Reference numbers:** Fireball (Temperate) currently 15.6 MP / 13 MT,
-  13 ticks, 10.4-mass 900 K body at velocity (12, 0), radius ≈ 3.639 cells.
-  These are re-baselined by slice 1 (trajectory/control) and slice 2
-  (sampling); the new reference values are recorded in §12 and
-  `simulation-v0.md` §11 when implemented.
+- **Reference numbers:** Fireball (Temperate) cast numbers remain 15.6 MP /
+  13 MT, 13 ticks, 10.4-mass 900 K body at velocity (12, 0), radius ≈ 3.639
+  cells (slice 2 may re-baseline them via bound-weighted sampling). Slice 1
+  re-baselined the trajectory on the 160×90 grid: with chamber-default
+  `MT = 20` (domain radius 40) the body stays controlled for its full 3 s
+  lifetime, expires on tick 30 at `(68, 45)` with velocity `(12, 0)`; with
+  `MT = 0` it is ballistic and leaves via the bottom boundary on tick 30 at
+  `(65.3403, 85.9454)` with velocity `(10.3246, 27.3647)`. Recorded in §12
+  and `simulation-v0.md` §11.
 
 ------------------------------------------------------------------------
 
@@ -712,6 +716,21 @@ multiple biomes, MT values, and spell compositions.
 
 ## 12. Change log
 
+- **2027-01-01 — Phase 3.1 implementation (`7f62f0f`):** gravity, body
+  drag, semi-implicit Euler, and domain control landed in `bodyMotion`
+  (G-1, G-3, G-4, D-1–D-3, B-1, B-2, B-3). `Simulation` takes `mt` and
+  exposes live `mt`, `domainRadius`, and `setMt`; TestChamber passes its MT
+  input through to the simulation. Propelled bodies inside the domain
+  sustain their release velocity (cancelling gravity and drag), fast bodies
+  are clamped to `controlAccelCellsPerS2`, zero-speed bodies fall even
+  inside the domain, control is lost immediately on leaving and re-acquired
+  on re-entry, and `MT = 0` never controls. Fireball cast numbers are
+  unchanged; trajectory is re-baselined: MT 20 ⇒ straight line, expires
+  tick 30 at `(68, 45)` velocity `(12, 0)`; MT 0 ⇒ ballistic bottom-boundary
+  exit tick 30 at `(65.3403, 85.9454)` velocity `(10.3246, 27.3647)`
+  (matching §10). Shedding still deposits directly into the body disk as a
+  v0 stand-in until tail parcels land in slice 3.4. Tests: 14 files / 161
+  tests.
 - **2027-01-01 — Phase 2 implementation (`f8238c8`):** content tables
   landed (`content/world.json`; `elements.json` weight/`attractedTo`/
   `diffusionPerTick`/`tail`; biome `chaotic` flag and M-4/E-1 invariants in

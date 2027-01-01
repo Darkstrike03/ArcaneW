@@ -1,7 +1,7 @@
 # Arcane World — Progress Tracker
 
-Last updated: **2027-01-01** (after World Core v1 Phase 2 — simulation
-backbone, `content/world.json`, pools + phase pipeline).
+Last updated: **2027-01-01** (after World Core v1 Phase 3.1 — gravity,
+body drag, domain control; Phase 2 backbone landed earlier).
 
 This file is the quickest way to see where the project is, what was just
 done, and what comes next. Specifications stay in `docs/spec/`; plans in
@@ -18,7 +18,7 @@ and [`world-core-v1.md`](./plans/world-core-v1.md).
 | M2 — Pixel prototype | pixel mana simulation, Canvas 2D renderer, web test chamber | Done |
 | M2.1 — Visual refinement | magicules, black chamber, domain ring, tower/gather visuals, thermal ramp | Done |
 | **M3 — Research editor** | React Flow rune editor, editable source, inspector, spellbook, glyph kinds | **Done (current)** |
-| **World Core v1** | lock world simulation rules: canon spec, phase-pipeline sim, gravity/domain, magicule pools + cycle, stratification, tails | **In progress — Phases 0–2 done, Phase 3 next** |
+| **World Core v1** | lock world simulation rules: canon spec, phase-pipeline sim, gravity/domain, magicule pools + cycle, stratification, tails | **In progress — Phases 0–2 done; Phase 3 slice 1 (gravity/domain) done; slice 2 next** |
 | M4 — Shapes | SVG spell board, planar-graph compiler → same IR | Planned (after World Core v1) |
 | M5 — Created Magic | style schemas, palette evaluation in renderer | Planned |
 | M6 — Arena | ArenaMap schema, LDtk converter, entities/statuses, MT casting | Planned |
@@ -29,15 +29,19 @@ and [`world-core-v1.md`](./plans/world-core-v1.md).
 - Monorepo: `@arcane/schema`, `@arcane/core`, `@arcane/sim`,
   `@arcane/renderer`, `@arcane/cli`, `apps/web`, `content/`, `docs/spec/`,
   `docs/plans/`, `docs/notes/`.
-- Tests: 13 Vitest files, 154 tests (schema, core, sim, renderer, cli,
+- Tests: 14 Vitest files, 161 tests (schema, core, sim, renderer, cli,
   web editor-logic).
 - Checks: `npm run typecheck`, `npm test`, `npm run build`.
 - Web app: Vite + React, Research editor + test chamber live at
   https://darkstrike03.github.io/ArcaneW/ (GitHub Pages from `main`).
-- Simulation/gameplay numbers are unchanged from M2/M2.1: Fireball in
-  Temperate needs 15.6 MP / 13 MT, channels 13 ticks (1.3 s), releases a
-  10.4-mass, 900 K body at velocity `(12, 0)`. World Core v1 will
-  re-baseline these when gravity/domain/magicule physics land.
+- Fireball (Temperate) cast numbers are unchanged from M2/M2.1: 15.6 MP /
+  13 MT, 13 ticks (1.3 s), releasing a 10.4-mass, 900 K body at velocity
+  `(12, 0)`, radius ≈ 3.639 cells. Its **trajectory** is now physics-driven
+  (Phase 3.1): with chamber-default `MT = 20` (domain 40) the body sustains
+  release velocity and expires on tick 30 at `(68, 45)`; with `MT = 0` it
+  is ballistic and hits the bottom boundary on tick 30 at
+  `(65.3403, 85.9454)` (velocity `(10.3246, 27.3647)`). Slice 3.2 may
+  re-baseline cast numbers through bound-weighted sampling.
 - World Core v1 canon is written: [`docs/spec/world-core-v1.md`](./spec/world-core-v1.md)
   (rule ledger W/C/M/G/D/B/T/E/X, canonical tick order, constants tables,
   invariants I1–I12). It supersedes `simulation-v0.md` for simulation
@@ -53,9 +57,17 @@ and [`world-core-v1.md`](./plans/world-core-v1.md).
   derive `bound` (`boundAmounts`); reset is all-bound in shipped biomes;
   terminal deposits queue into the `deposits` phase and land in free pools;
   ambient adds to free / removes bound-first; M-2 stability unbinds cells
-  below the 0.1 floor after ambient, diffusion, and deposits. No gravity,
-  attraction, stratification, binding, or tail parcels yet, so v0-visible
-  behavior and the Fireball reference numbers above are unchanged.
+  below the 0.1 floor after ambient, diffusion, and deposits.
+- World Core v1 Phase 3.1 landed (`7f62f0f`): bodies now get full gravity
+  (`9.8 cells/s²`) plus linear drag with semi-implicit Euler; domain control
+  (`2 * MT` cells around the caster) sustains release velocity for propelled
+  bodies inside it, clamps acceleration at `12 cells/s²`, is lost
+  immediately outside and re-acquired on re-entry, and never moves a
+  `spawnSpeed = 0` body or applies at `MT = 0`. `Simulation` accepts `mt`
+  and exposes `mt`/`domainRadius`/`setMt`; TestChamber feeds its live MT
+  input into the sim. Shedding still uses the v0 disk deposit as a stand-in
+  until tail parcels (slice 3.4). No attraction, stratification, binding,
+  or tail parcels yet.
 
 ### M3 delivered
 
@@ -182,17 +194,28 @@ Approved decisions:
 
 ## Next up
 
-1. **World Core v1** (current): Phases 0–2 are done. Next:
-   - Phase 3: locked laws in slices, each with invariant tests — (1)
-     gravity/domain control, (2) magicule pools + cycle + chaotic biome,
-     (3) vertical stratification, (4) tails; re-baseline Fireball numbers;
-     fire/thermal chemistry stays v1.1;
+1. **World Core v1** (current): Phases 0–2 and Phase 3 slice 1 are done.
+   Next:
+   - Phase 3 slice 2: magicule binding/recombination (M-1/M-2, chaotic
+     suppression), attraction cycle (M-3), bound-weighted `sampleAmbient`
+     (M-6), chaotic biome content entry (E-3); re-baseline resonance numbers;
+   - Phase 3 slice 3: vertical stratification / buoyancy flux (G-2, E-2);
+   - Phase 3 slice 4: physical tail parcels in sim + renderer (T-1–T-3);
    - Phase 4: invariant suite, CLI scenarios, HUD/docs, tag World Core
-     v1.0.
+     v1.0. Fire/thermal chemistry stays v1.1.
 2. **Then M4/M5/M6** on top of the locked world core (see
    `simulation-v0.md` §10.1 and `world-core-v1.md` §11 for deferred items).
 
 ## Session log
+
+- **2027-01-01 — World Core v1 Phase 3.1 (`7f62f0f`):** gravity + drag +
+  semi-implicit Euler and domain control in `bodyMotion`; `Simulation`
+  `mt`/`domainRadius`/`setMt` and TestChamber live MT; existing transport
+  tests updated to use a covering domain where straight-line flight is
+  intended; new `gravity.test.ts` (gravity on Air/Earth/zero-speed bodies,
+  drag/Euler, domain radius + validation, sustain inside domain, loss and
+  re-acquire, clamp behavior, Fireball trajectory re-baseline); 154 → 161
+  tests; typecheck/test green.
 
 - **2027-01-01 — World Core v1 Phase 2 (`f8238c8`):** added
   `content/world.json` + `WorldSpecSchema`, element fields (`weight`,

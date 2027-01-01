@@ -1,6 +1,6 @@
 # Arcane World — Pixel Mana Simulation v0 Specification
 
-- **Status:** Frozen for M2 (pixel prototype); amended in M2.1 for the visual refinement pass (magicules, domain ring, tower/gather visuals, thermal ramp) and in M3 for the Research editor integration (§10)
+- **Status:** Frozen for M2 (pixel prototype); amended in M2.1 for the visual refinement pass (magicules, domain ring, tower/gather visuals, thermal ramp) and in M3 for the Research editor integration (§10). Historical record: simulation behavior is now implemented from [`world-core-v1.md`](./world-core-v1.md) (Phase 2 backbone, Phase 3 laws)
 - **Scope:** Grid model, magicule model, biome ambient, caster domain, spell effects as bodies, transport/relaxation, ambient sampling through `WorldPort`, renderer contract, test-chamber playback.
 - **Related:** [`Arcane_World_Concept_v1.md`](../../Arcane_World_Concept_v1.md) (design), [`language-v0.md`](./language-v0.md) (runtime and `WorldPort`), [`research-v0.md`](./research-v0.md) (editor), [`world-core-v1.md`](./world-core-v1.md) (canon for the next simulation version; wins on conflicts), [`TECH_STACK.md`](../../TECH_STACK.md) (stack)
 - **Reference implementation:** `@arcane/sim`, `@arcane/renderer`, `apps/web` (`TestChamber`)
@@ -523,6 +523,18 @@ these are absorbed by the approved **World Core v1** plan
 
 ## 11. Change log
 
+- **World Core v1 Phase 3.1 (2027-01-01):** simulation behavior is now
+  implemented from [`world-core-v1.md`](./world-core-v1.md). Bodies receive
+  full gravity (9.8 cells/s²) plus linear drag with semi-implicit Euler and
+  are controlled inside the `2 * MT` domain (`Simulation.mt`/`setMt`/
+  `domainRadius`; TestChamber feeds live MT); propelled bodies sustain
+  release velocity inside the domain, zero-speed bodies fall, control is
+  lost outside and re-acquired on re-entry. Fireball (Temperate) cast
+  numbers are unchanged (15.6 MP / 13 MT, 13 ticks, 10.4-mass 900 K body at
+  `(12, 0)`); trajectory is re-baselined on the 160×90 grid: `MT = 20`
+  ⇒ straight line, expires tick 30 at `(68, 45)`; `MT = 0` ⇒ ballistic,
+  bottom-boundary exit tick 30 at `(65.3403, 85.9454)` with velocity
+  `(10.3246, 27.3647)`. Renderer unchanged.
 - **M3 (2027-01-01) — Research editor integration:** the test chamber is
   now driven by the compiled Research editor document
   (`{ compiled, documentEpoch }`); cast gating on compile success, runtime
