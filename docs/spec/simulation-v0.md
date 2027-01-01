@@ -1,8 +1,8 @@
 # Arcane World — Pixel Mana Simulation v0 Specification
 
-- **Status:** Frozen for M2 (pixel prototype); amended in M2.1 for the visual refinement pass (magicules, domain ring, tower/gather visuals, thermal ramp)
+- **Status:** Frozen for M2 (pixel prototype); amended in M2.1 for the visual refinement pass (magicules, domain ring, tower/gather visuals, thermal ramp) and in M3 for the Research editor integration (§10)
 - **Scope:** Grid model, magicule model, biome ambient, caster domain, spell effects as bodies, transport/relaxation, ambient sampling through `WorldPort`, renderer contract, test-chamber playback.
-- **Related:** [`Arcane_World_Concept_v1.md`](../../Arcane_World_Concept_v1.md) (design), [`language-v0.md`](./language-v0.md) (runtime and `WorldPort`), [`TECH_STACK.md`](../../TECH_STACK.md) (stack)
+- **Related:** [`Arcane_World_Concept_v1.md`](../../Arcane_World_Concept_v1.md) (design), [`language-v0.md`](./language-v0.md) (runtime and `WorldPort`), [`research-v0.md`](./research-v0.md) (editor), [`TECH_STACK.md`](../../TECH_STACK.md) (stack)
 - **Reference implementation:** `@arcane/sim`, `@arcane/renderer`, `apps/web` (`TestChamber`)
 - **Reference content:** `content/elements.json`, `content/biomes.json`
 
@@ -440,19 +440,24 @@ Calling `render(state)` without an overlay keeps the pre-M2.1 behavior
 
 ------------------------------------------------------------------------
 
-## 10. Test chamber (M2.1 web prototype)
+## 10. Test chamber (M2.1 web prototype; M3 editor integration)
 
-The Research tab in `apps/web` hosts the test chamber:
+The Research tab in `apps/web` hosts the Research editor (left) and the
+test chamber (right). The editor itself is specified in
+[`research-v0.md`](./research-v0.md); this section covers playback and the
+chamber contract:
 
 - **Content:** `content/elements.json`, `content/biomes.json`,
-  `content/runes.json`, and `content/spells/fireball.arcane` (loaded as
-  raw text) — the textarea starts with the Fireball source.
-- **Controls:** spell source editor, biome select, MP and MT inputs
-  (defaults **50 MP and 20 MT** since M2.1, giving a 40-cell domain),
-  **Cast**, **Pause/Resume**, **Reset**.
-- **Live compile preview:** the source is compiled on every edit with
-  `compileSpell`; the line under the editor shows the spell name,
-  `complexity → cast MT cost`, or the first compile diagnostic.
+  `content/runes.json`, and `content/spells/fireball.arcane` (seeds the
+  reference spellbook entry and graph document; see `research-v0.md` §7).
+- **Controls:** spell authoring (graph or text) and spellbook in the
+  editor panel; biome select, MP and MT inputs (defaults **50 MP and
+  20 MT** since M2.1, giving a 40-cell domain), **Cast**,
+  **Pause/Resume**, **Reset** in the chamber.
+- **Live compile preview:** the current editor document is compiled on
+  every edit via `compileDocument` (`compileSpell` for the generated or
+  edited source); the editor's compile status shows the spell name,
+  `complexity → cast MT cost`, or diagnostics with line/column.
 - **Playback:** a `requestAnimationFrame` loop accumulates wall time and
   steps the simulation at a fixed `dt = 0.1 s` (10 ticks per second),
   capped at 10 steps per frame; pausing stops stepping.
@@ -461,25 +466,30 @@ The Research tab in `apps/web` hosts the test chamber:
   domain ring update immediately (the loop re-renders on a dirty flag,
   even while paused). The HUD shows `Domain: N cells` and appends
   `(covers chamber)` when the radius reaches the farthest chamber corner.
-- **Cast:** compiles the source with `compileSpell` (showing diagnostics
-  on failure). On success it runs `runCast` with a collecting world that
-  reads ambient through `SimWorld`, using the current sim time as the
-  cast start and the MP/MT inputs as per-cast values (no persistent pool
-  in M2). Returned effects are queued for
-  `castStart + result.durationSeconds`. For successful casts with
-  `domainRadius > 0`, a gather plan is queued over the same duration:
-  magicule pixels from inside the domain converge on the crystal during
-  the channel, then the body is released. Gathering progress follows
-  `sim.timeSeconds` (pausing freezes it), and finished plans are removed.
+- **Cast:** the chamber receives the current compiled document as
+  `{ compiled, documentEpoch }`. **Cast** is disabled unless MP/MT are
+  valid and the document compiles; hints explain which condition is
+  missing. On cast it runs `runCast` with a collecting world that reads
+  ambient through `SimWorld`, using the current sim time as the cast start
+  and the MP/MT inputs as per-cast values (no persistent pool yet).
+  Returned effects are queued for `castStart + result.durationSeconds`.
+  For successful casts with `domainRadius > 0`, a gather plan is queued
+  over the same duration: magicule pixels from inside the domain converge
+  on the crystal during the channel, then the body is released. Gathering
+  progress follows `sim.timeSeconds` (pausing freezes it), and finished
+  plans are removed.
+- **Results panel:** shows the last cast summary (spell, ok/failure code,
+  ticks, duration, MP/MT spent, complexity → cast cost, runtime error
+  message, released body summary) and a collapsible execution trace
+  (`<details class="trace">`).
 - **Reset / biome change:** resets the simulation, clears queued effects
   and gather plans, re-renders with the current overlay, and clears the
-  last result.
+  last result. Selecting, creating, saving a copy of, or deleting the
+  active spellbook entry also clears the last cast outcome (via
+  `documentEpoch`) but keeps the running world and queued effects.
 - **HUD:** simulation time and tick, live body count, local density,
   domain range, local ambient bars (mix sampled at the caster, with
-  element color swatches so dark colors stay legible), and the last cast
-  summary (spell, ok, ticks, duration, MP/MT spent, complexity, MT cost,
-  or the runtime error). Compile diagnostics show code, message, and
-  line/column.
+  element color swatches so dark colors stay legible).
 - **Chamber look (M2.1):** stable ambient mana is invisible on the black
   background; the tower sits at the caster; released fireballs use the
   thermal ramp (white core → bright yellow → chrome yellow → bright red
@@ -488,24 +498,38 @@ The Research tab in `apps/web` hosts the test chamber:
 
 ### 10.1 Deferred from M2.1
 
-Tracked so the next passes know what was intentionally left out:
+Tracked so the next passes know what was intentionally left out. Most of
+these are absorbed by the approved **World Core v1** plan
+([`docs/plans/world-core-v1.md`](../plans/world-core-v1.md)):
 
 - **Magicule bond physics:** explicit bound/free pools, leftover
   magicules seeking the missing element nearby to re-bond (recombination
-  pull), and a chaotic biome with no stable ratio.
+  pull), and a chaotic biome with no stable ratio. → World Core v1 Phase 3
+  (attraction-cycle binding law, free/bound pools, chaotic = free
+  particles).
 - **Physical channeling:** cast ticks actually draining grid cells while
-  magicule pixels gather (gather is visual-only in M2.1).
+  magicule pixels gather (gather is visual-only in M2.1). → World Core
+  v1 Phase 3 (pool semantics for `sampleAmbient`/`DRAW`).
 - **Real-world fire physics:** convection/buoyancy, ignition and spread,
-  Air consumption, ash/Earth residue, smoke, radiation cooling.
+  Air consumption, ash/Earth residue, smoke, radiation cooling. →
+  buoyancy in World Core v1 Phase 3; fire/thermal chemistry in **v1.1**.
 - **Domain mechanics:** control loss outside the domain and gravity (or
-  other physics) on projectiles beyond `2 * MT` cells.
+  other physics) on projectiles beyond `2 * MT` cells. → World Core v1
+  Phase 3 slice 1 (gravity always acts; domain only steers/sustains).
 - **Created Magic styles (M5):** per-spell color/style overrides for the
-  thermal ramp and gathers.
+  thermal ramp and gathers. → stays in M5, after World Core v1.
 
 ------------------------------------------------------------------------
 
 ## 11. Change log
 
+- **M3 (2027-01-01) — Research editor integration:** the test chamber is
+  now driven by the compiled Research editor document
+  (`{ compiled, documentEpoch }`); cast gating on compile success, runtime
+  results + collapsible execution trace in the chamber panel, outcome
+  reset on active-document changes, and the editor/spellbook spec moved to
+  [`research-v0.md`](./research-v0.md). Simulation physics and renderer
+  are unchanged in M3.
 - **M2.1 (2027-01-01) — visual refinement pass:**
   - New element colors (Air `#90ee90`, Earth `#8b5a2b`, Fire `#ff2d20`,
     Water `#003153`) and black chamber background `[0, 0, 0]`.

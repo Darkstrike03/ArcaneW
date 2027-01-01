@@ -1,10 +1,13 @@
 # Arcane World — Progress Tracker
 
-Last updated: **2027-01-01** (after the M2.1 visual refinement pass).
+Last updated: **2027-01-01** (after M3 — Research editor and the World Core
+v1 plan approval).
 
 This file is the quickest way to see where the project is, what was just
-done, and what comes next. Specifications stay in `docs/spec/`; detailed
-deferred items are in [`simulation-v0.md`](./spec/simulation-v0.md) §10.1.
+done, and what comes next. Specifications stay in `docs/spec/`; plans in
+`docs/plans/`; raw design notes in `docs/notes/`; detailed deferred
+simulation items are in [`simulation-v0.md`](./spec/simulation-v0.md) §10.1
+and [`world-core-v1.md`](./plans/world-core-v1.md).
 
 ## Milestones
 
@@ -13,9 +16,10 @@ deferred items are in [`simulation-v0.md`](./spec/simulation-v0.md) §10.1.
 | M0 — Spec freeze | `language-v0.md`, Zod content schemas, content JSON | Done |
 | M1 — Headless language | parser, macros, IR, validator, runtime, costs, CLI, tests | Done |
 | M2 — Pixel prototype | pixel mana simulation, Canvas 2D renderer, web test chamber | Done |
-| **M2.1 — Visual refinement** | magicules, black chamber, domain ring, tower/gather visuals, thermal ramp | **Done (current)** |
-| M3 — Research editor | React Flow rune UI, spellbook, glyph metadata | Next (not started) |
-| M4 — Shapes | SVG spell board, planar-graph compiler → same IR | Planned |
+| M2.1 — Visual refinement | magicules, black chamber, domain ring, tower/gather visuals, thermal ramp | Done |
+| **M3 — Research editor** | React Flow rune editor, editable source, inspector, spellbook, glyph kinds | **Done (current)** |
+| **World Core v1** | lock world simulation rules: canon spec, phase-pipeline sim, gravity/domain, magicule pools + cycle, stratification, tails | **In progress — plan approved, Phase 0** |
+| M4 — Shapes | SVG spell board, planar-graph compiler → same IR | Planned (after World Core v1) |
 | M5 — Created Magic | style schemas, palette evaluation in renderer | Planned |
 | M6 — Arena | ArenaMap schema, LDtk converter, entities/statuses, MT casting | Planned |
 | M7 — Content & sharing | export/import, share codes, PWA | Planned |
@@ -23,14 +27,52 @@ deferred items are in [`simulation-v0.md`](./spec/simulation-v0.md) §10.1.
 ## Current state
 
 - Monorepo: `@arcane/schema`, `@arcane/core`, `@arcane/sim`,
-  `@arcane/renderer`, `@arcane/cli`, `apps/web`, `content/`, `docs/spec/`.
-- Tests: 7 Vitest files, 91 tests (sim, core, cli, renderer).
+  `@arcane/renderer`, `@arcane/cli`, `apps/web`, `content/`, `docs/spec/`,
+  `docs/plans/`, `docs/notes/`.
+- Tests: 12 Vitest files, 138 tests (schema, core, sim, renderer, cli;
+  plus 4 web editor-logic files, 40 tests).
 - Checks: `npm run typecheck`, `npm test`, `npm run build`.
-- Web app: Vite + React, Research test chamber live at
+- Web app: Vite + React, Research editor + test chamber live at
   https://darkstrike03.github.io/ArcaneW/ (GitHub Pages from `main`).
-- Simulation/gameplay numbers still unchanged from M2: Fireball in
+- Simulation/gameplay numbers are unchanged from M2/M2.1: Fireball in
   Temperate needs 15.6 MP / 13 MT, channels 13 ticks (1.3 s), releases a
-  10.4-mass, 900 K body at velocity `(12, 0)`.
+  10.4-mass, 900 K body at velocity `(12, 0)`. World Core v1 will
+  re-baseline these when gravity/domain/magicule physics land.
+
+### M3 delivered
+
+- **Research editor (`apps/web/src/editor/`):** rune pipeline graph built
+  with `@xyflow/react` v13 and `zustand`; palette grouped by rune kind
+  (`source → flow → body → modifier → release`) with automatic pipeline
+  insertion order; custom rune nodes showing glyph, name, parameter
+  summary, and first issue; drag-to-arrange (visual only), pan, zoom
+  controls, fit-view with 8% padding and initial node dimensions, refit on
+  stage order change.
+- **Rune inspector:** parameter editing per registry spec (numbers,
+  durations in seconds → ms, element/direction/form selects), local
+  validation, compile diagnostics for the stage, per-stage complexity +
+  rune MT cost, move up/down, remove.
+- **Generated source:** graph edits stay in sync with canonical `.arcane`
+  source (`spell Name =` + `|>` pipeline); collapsible preview with copy.
+- **Text mode:** editable source with words/macros/comments; switching
+  Text → Graph runs `pipelineFromSource` (parse + expand first spell,
+  extra definitions dropped; diagnostics block the switch in a mode
+  notice); empty text opens an empty graph.
+- **Spellbook:** `SavedSpell`/`Spellbook` Zod schemas; `localStorage` key
+  `arcane-world.spellbook.v1`; seeded `reference-fireball` graph entry;
+  New / Select / rename / Save / Save copy (`"<name> Copy"`) / Delete with
+  unsaved-change and delete confirmations; dirty and `documentEpoch`
+  tracking; draft `!` flags for non-compiling entries.
+- **Test chamber integration:** editor produces the compiled document for
+  the chamber (`{ compiled, documentEpoch }`); cast disabled until it
+  compiles; runtime result + collapsible execution trace; outcome resets
+  when the active document changes.
+- **Content/schema:** `kind` added to every rune in `content/runes.json`
+  and to `RuneMetaSchema`; `RUNE_KINDS` in schema ids.
+- **Tests:** 40 web editor-logic tests (catalog, pipeline, spellbook
+  persistence transitions, zustand store) plus schema tests for rune
+  kinds and `Spellbook`. Verified in a real browser with a 90-check smoke
+  script and targeted screenshots (all pass, no console errors).
 
 ### M2.1 delivered
 
@@ -73,21 +115,73 @@ deferred items are in [`simulation-v0.md`](./spec/simulation-v0.md) §10.1.
 - Gather particles come from the whole domain circle (visual only);
   cast mechanics still sample ambient with `DRAW r=4`.
 
+## Decisions made in M3
+
+- The rune graph is an authoring view over the language, not a new
+  language: graph documents generate canonical `.arcane` source and always
+  compile through `compileSpell`. Node positions on the canvas are visual;
+  semantic order is the stage list (moved with Move up/down and automatic
+  kind-rank insertion).
+- Text mode is the superset (words/macros/comments); Text → Graph expands
+  the first spell, drops extra definitions, and blocks on parse/expansion
+  diagnostics rather than guessing.
+- The spellbook is local-first (`localStorage`, versioned schema, seeded
+  Fireball) and saves incomplete drafts as well as compiling spells.
+- Editor spec lives in [`docs/spec/research-v0.md`](./spec/research-v0.md).
+
+## World Core v1 — approved plan (2027-01-01)
+
+Full plan and phase tracker: [`docs/plans/world-core-v1.md`](./plans/world-core-v1.md).
+Raw source notes: [`docs/notes/developers-musing.md`](./notes/developers-musing.md).
+Canonical spec to be written in Phase 1: `docs/spec/world-core-v1.md`.
+
+Approved decisions:
+
+1. Gravity always acts, everywhere; the domain (`2 * MT` cells) only lets
+   the caster actively steer/sustain a released spell; outside it only the
+   initial `PROPEL` plus ordinary physics apply.
+2. The attraction cycle Fire→Air→Water→Earth→Fire is the binding law. A
+   magicule binds only when all four elements are present (each at least
+   `1` unit; ratio otherwise free). No biome is completely empty of an
+   element (Ice keeps tiny Fire). Chaotic mana = free elemental particles
+   only. `DRAW` samples both bound magicules and free particles but favors
+   bound ones (free particles are harder to control).
+3. v1 scope: physics backbone first (gravity/buoyancy, magicule free/bound
+   pools + cycle, vertical stratification, tails, domain control);
+   fire/thermal chemistry is v1.1.
+4. Tails are physical: shed mass is deposited along the tail; fire trails
+   rise against gravity and force, water follows gravity and force;
+   flicker is deterministic.
+5. Realism ceiling v1: deterministic coarse continuum on the 160×90 grid
+   at `dt = 0.1 s`; microscopic detail later.
+6. Housekeeping: close M3 (docs, commit, push) first; musings stay under
+   `docs/notes/` and are folded into the canon spec.
+
 ## Next up
 
-1. **M3 — Research editor:** rune pipeline UI, spellbook, glyph data.
-2. **Deferred simulation work** (do before or alongside arena work as
-   needed; details in `simulation-v0.md` §10.1):
-   - magicule bound/free pools + neighbor recombination pull; chaotic
-     biome;
-   - physical channeling (cast ticks draining the grid while gathering);
-   - real-world fire physics (convection/buoyancy, ignition/spread, Air
-     consumption, ash, smoke, radiation);
-   - domain mechanics: control loss outside `2 * MT` cells + gravity;
-   - Created Magic per-spell style overrides (M5).
+1. **World Core v1** (current): Phase 0 close-out, then
+   - Phase 1: write `docs/spec/world-core-v1.md` (rule ledger, ontology,
+     laws, tick phases, constants, invariants, extension model);
+   - Phase 2: refactor `@arcane/sim` into an ordered phase pipeline over
+     typed arrays with data-driven tables;
+   - Phase 3: gravity/domain, magicule pools + cycle, vertical
+     stratification, tails (each with tests); fire/thermal chemistry in
+     v1.1;
+   - Phase 4: invariant suite, CLI scenarios, HUD/docs, tag v1.0.
+2. **Then M4/M5/M6** on top of the locked world core (see
+   `simulation-v0.md` §10.1 for the deferred items World Core v1 absorbs).
 
 ## Session log
 
+- **2027-01-01 — M3 Research editor:** built the editor modules, schema
+  `SavedSpell`/`Spellbook`, rune `kind`, chamber integration, 40 web tests
+  + schema tests; fixed React Flow fit-view (percentage padding + initial
+  node dimensions + refit on stage order change) after screenshot review;
+  verified with browser smoke/probe/screenshot scripts and full
+  typecheck/test/build; wrote `docs/spec/research-v0.md`.
+- **2027-01-01 — World Core v1 plan:** recorded approved decisions and
+  phases in `docs/plans/world-core-v1.md`; moved developer musings to
+  `docs/notes/developers-musing.md`.
 - **2027-01-01 — M2.1 visual refinement pass:** reworked renderer
   visibility/thermal ramp, added `tower.ts` + `gather.ts` + overlay/ring
   in `CanvasRenderer`, new element colors, `DOMAIN_CELLS_PER_MT`,

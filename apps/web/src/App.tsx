@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { TestChamber } from './chamber/TestChamber';
+import { Research } from './Research';
 
 type Mode = 'research' | 'arena';
 
@@ -41,7 +41,7 @@ export function App() {
       </header>
 
       <main className={mode === 'research' ? 'stage wide' : 'stage'}>
-        {mode === 'research' ? <TestChamber /> : <ArenaPlaceholder />}
+        {mode === 'research' ? <Research /> : <ArenaPlaceholder />}
       </main>
 
       <footer className="footer">

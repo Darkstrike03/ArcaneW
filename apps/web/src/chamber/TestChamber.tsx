@@ -1,12 +1,12 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { DOMAIN_CELLS_PER_MT, ELEMENT_IDS } from '@arcane/schema';
-import type { AmbientSample, CastResult, Diagnostic, SpellEffect, WorldPort } from '@arcane/schema';
-import { compileSpell, runCast } from '@arcane/core';
+import type { AmbientSample, CastResult, CompileResult, SpellEffect, WorldPort } from '@arcane/schema';
+import { runCast } from '@arcane/core';
 import { SimWorld, createSimulation } from '@arcane/sim';
 import type { Simulation } from '@arcane/sim';
 import { CanvasRenderer, createGatherPlan, paletteFromContent } from '@arcane/renderer';
 import type { ActiveGather, RenderOverlay } from '@arcane/renderer';
-import { BIOME_IDS, content, fireballSource } from './content';
+import { BIOME_IDS, content } from '../content';
 
 const palette = paletteFromContent(content);
 const AMBIENT_RADIUS = 4;
@@ -15,6 +15,11 @@ const HUD_INTERVAL_MS = 100;
 const TIME_EPSILON = 1e-9;
 const DEFAULT_MP_INPUT = '50';
 const DEFAULT_MT_INPUT = '20';
+
+export interface TestChamberProps {
+  compiled: CompileResult;
+  documentEpoch: number;
+}
 
 interface QueuedEffect {
   dueTimeSeconds: number;
@@ -29,10 +34,7 @@ interface ChamberStats {
   ambient: AmbientSample;
 }
 
-type CastOutcome =
-  | { kind: 'idle' }
-  | { kind: 'compile-error'; diagnostics: Diagnostic[] }
-  | { kind: 'runtime'; result: CastResult };
+type CastOutcome = { kind: 'idle' } | { kind: 'runtime'; result: CastResult };
 
 function parseNonNegative(value: string): number | null {
   const trimmed = value.trim();
@@ -68,13 +70,7 @@ function biomeName(id: string): string {
   return content.biomes[id]?.name ?? id;
 }
 
-function formatLocation(diagnostic: Diagnostic): string {
-  if (diagnostic.line === undefined) return '';
-  if (diagnostic.column === undefined) return ` (line ${diagnostic.line})`;
-  return ` (line ${diagnostic.line}, col ${diagnostic.column})`;
-}
-
-export function TestChamber() {
+export function TestChamber({ compiled, documentEpoch }: TestChamberProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const simRef = useRef<Simulation | null>(null);
   const rendererRef = useRef<CanvasRenderer | null>(null);
@@ -89,7 +85,6 @@ export function TestChamber() {
   const lastFrameRef = useRef(0);
   const lastHudRef = useRef(0);
 
-  const [source, setSource] = useState(fireballSource);
   const [biomeId, setBiomeId] = useState(initialBiomeId);
   const [mpInput, setMpInput] = useState(DEFAULT_MP_INPUT);
   const [mtInput, setMtInput] = useState(DEFAULT_MT_INPUT);
@@ -99,9 +94,14 @@ export function TestChamber() {
 
   const mp = parseNonNegative(mpInput);
   const mt = parseNonNegative(mtInput);
-  const canCast = mp !== null && mt !== null;
+  const inputsValid = mp !== null && mt !== null;
+  const compileReady = compiled.ok && compiled.spell !== undefined;
+  const canCast = inputsValid && compileReady;
   const domainCells = mt !== null ? mt * DOMAIN_CELLS_PER_MT : null;
-  const preview = useMemo(() => compileSpell(source, { content }), [source]);
+
+  useEffect(() => {
+    setOutcome({ kind: 'idle' });
+  }, [documentEpoch]);
 
   useEffect(() => {
     mtRef.current = mt;
@@ -233,11 +233,7 @@ export function TestChamber() {
     const mpValue = parseNonNegative(mpInput);
     const mtValue = parseNonNegative(mtInput);
     if (!sim || mpValue === null || mtValue === null) return;
-    const compiled = compileSpell(source, { content });
-    if (!compiled.ok || !compiled.spell) {
-      setOutcome({ kind: 'compile-error', diagnostics: compiled.diagnostics });
-      return;
-    }
+    if (!compiled.ok || !compiled.spell) return;
     const liveWorld = new SimWorld(sim);
     const collectingWorld: WorldPort = {
       sampleAmbient: (radius) => liveWorld.sampleAmbient(radius),
@@ -272,38 +268,24 @@ export function TestChamber() {
       }
     }
     setOutcome({ kind: 'runtime', result });
-  }, [biomeId, mpInput, mtInput, source]);
+  }, [biomeId, compiled, mpInput, mtInput]);
 
   const coversChamber = domainCells !== null && stats !== null && domainCells >= stats.reachCells;
 
   return (
-    <section className="chamber">
+    <div className="chamber-view">
+      <div className="canvas-frame">
+        <canvas
+          ref={canvasRef}
+          className="chamber-canvas"
+          width={960}
+          height={540}
+          role="img"
+          aria-label="Mana grid with arcane tower and domain ring"
+        />
+      </div>
+
       <div className="chamber-panel">
-        <div className="panel-head">
-          <h1>Research</h1>
-          <p className="muted">
-            Write a spell, pick a biome, and cast it into the mana grid. The dashed ring is your
-            domain: 2 cells per MT.
-          </p>
-        </div>
-
-        <label className="field">
-          <span className="field-label">Spell source</span>
-          <textarea
-            className="spell-editor"
-            value={source}
-            spellCheck={false}
-            onChange={(event) => setSource(event.target.value)}
-          />
-        </label>
-        <p className={preview.ok ? 'compile-preview' : 'compile-preview error'}>
-          {preview.ok && preview.spell
-            ? `${preview.spell.name} · complexity ${preview.spell.complexity} → cast MT cost ${preview.spell.castMtCost}`
-            : preview.diagnostics[0]
-              ? `${preview.diagnostics[0].code}: ${preview.diagnostics[0].message}`
-              : 'Compile failed'}
-        </p>
-
         <div className="field-row">
           <label className="field">
             <span className="field-label">Biome</span>
@@ -338,7 +320,12 @@ export function TestChamber() {
             />
           </label>
         </div>
-        {!canCast && <p className="field-error">MP and MT must be numbers greater than or equal to 0.</p>}
+        {!inputsValid && (
+          <p className="field-error">MP and MT must be numbers greater than or equal to 0.</p>
+        )}
+        {inputsValid && !compileReady && (
+          <p className="muted">The current spell doesn&apos;t compile yet — fix the editor issues to cast.</p>
+        )}
 
         <div className="button-row">
           <button type="button" className="btn primary" onClick={handleCast} disabled={!canCast}>
@@ -355,19 +342,10 @@ export function TestChamber() {
         <div className="result-panel">
           {outcome.kind === 'idle' && (
             <p className="muted">
-              Cast a spell to see its compile diagnostics or runtime result. Fireball releases after 1.3 s.
+              {compileReady
+                ? 'Cast a spell to see its runtime result and execution trace here.'
+                : 'Fix the compile issues in the editor to enable casting.'}
             </p>
-          )}
-          {outcome.kind === 'compile-error' && (
-            <div className="diagnostics">
-              <p className="cast-status error">Compile failed</p>
-              {outcome.diagnostics.map((diagnostic, index) => (
-                <p key={`${diagnostic.code}-${index}`}>
-                  <code>{diagnostic.code}</code> {diagnostic.message}
-                  {formatLocation(diagnostic)}
-                </p>
-              ))}
-            </div>
           )}
           {outcome.kind === 'runtime' && (
             <>
@@ -396,76 +374,77 @@ export function TestChamber() {
               {outcome.result.error && <p className="error-text">{outcome.result.error.message}</p>}
               {outcome.result.ok && outcome.result.body && (
                 <p className="muted">
-                  Body: mass {outcome.result.body.mass}, {outcome.result.body.temperatureK} K, velocity{' '}
+                  Body: mass {outcome.result.body.mass}, {outcome.result.body.temperatureK} K,
+                  velocity{' '}
                   {Math.hypot(outcome.result.body.velocity.x, outcome.result.body.velocity.y)} cells/s
                 </p>
+              )}
+              {outcome.result.trace.length > 0 && (
+                <details className="trace">
+                  <summary>Execution trace ({outcome.result.trace.length})</summary>
+                  <ol className="trace-list">
+                    {outcome.result.trace.map((event, index) => (
+                      <li key={index}>
+                        <span className="trace-time">{event.timeSeconds.toFixed(2)}s</span>{' '}
+                        <code>{event.kind}</code> {event.message}
+                      </li>
+                    ))}
+                  </ol>
+                </details>
               )}
             </>
           )}
         </div>
       </div>
 
-      <div className="chamber-view">
-        <div className="canvas-frame">
-          <canvas
-            ref={canvasRef}
-            className="chamber-canvas"
-            width={960}
-            height={540}
-            role="img"
-            aria-label="Mana grid with arcane tower and domain ring"
-          />
+      <div className="hud">
+        <div className="hud-box">
+          <h2 className="hud-title">Simulation</h2>
+          <dl className="hud-grid">
+            <dt>Time</dt>
+            <dd>{stats ? `${stats.timeSeconds.toFixed(1)} s` : '—'}</dd>
+            <dt>Tick</dt>
+            <dd>{stats ? stats.tick : '—'}</dd>
+            <dt>Bodies</dt>
+            <dd>{stats ? stats.bodies : '—'}</dd>
+            <dt>Density</dt>
+            <dd>{stats ? stats.ambient.density.toFixed(2) : '—'}</dd>
+            <dt>Domain</dt>
+            <dd>
+              {domainCells === null
+                ? '—'
+                : `${formatCells(domainCells)} cells${coversChamber ? ' (covers chamber)' : ''}`}
+            </dd>
+          </dl>
         </div>
-
-        <div className="hud">
-          <div className="hud-box">
-            <h2 className="hud-title">Simulation</h2>
-            <dl className="hud-grid">
-              <dt>Time</dt>
-              <dd>{stats ? `${stats.timeSeconds.toFixed(1)} s` : '—'}</dd>
-              <dt>Tick</dt>
-              <dd>{stats ? stats.tick : '—'}</dd>
-              <dt>Bodies</dt>
-              <dd>{stats ? stats.bodies : '—'}</dd>
-              <dt>Density</dt>
-              <dd>{stats ? stats.ambient.density.toFixed(2) : '—'}</dd>
-              <dt>Domain</dt>
-              <dd>
-                {domainCells === null
-                  ? '—'
-                  : `${formatCells(domainCells)} cells${coversChamber ? ' (covers chamber)' : ''}`}
-              </dd>
-            </dl>
-          </div>
-          <div className="hud-box">
-            <h2 className="hud-title">Local ambient at caster</h2>
-            <div className="ambient-list">
-              {ELEMENT_IDS.map((id) => {
-                const fraction = stats ? stats.ambient.mix[id] : 0;
-                return (
-                  <div className="ambient-item" key={id}>
+        <div className="hud-box">
+          <h2 className="hud-title">Local ambient at caster</h2>
+          <div className="ambient-list">
+            {ELEMENT_IDS.map((id) => {
+              const fraction = stats ? stats.ambient.mix[id] : 0;
+              return (
+                <div className="ambient-item" key={id}>
+                  <span
+                    className="ambient-swatch"
+                    style={{ background: content.elements[id].color }}
+                  />
+                  <span className="ambient-name">{id}</span>
+                  <span className="ambient-track">
                     <span
-                      className="ambient-swatch"
-                      style={{ background: content.elements[id].color }}
+                      className="ambient-fill"
+                      style={{
+                        width: `${Math.round(fraction * 100)}%`,
+                        background: content.elements[id].color,
+                      }}
                     />
-                    <span className="ambient-name">{id}</span>
-                    <span className="ambient-track">
-                      <span
-                        className="ambient-fill"
-                        style={{
-                          width: `${Math.round(fraction * 100)}%`,
-                          background: content.elements[id].color,
-                        }}
-                      />
-                    </span>
-                    <span className="ambient-value">{Math.round(fraction * 100)}%</span>
-                  </div>
-                );
-              })}
-            </div>
+                  </span>
+                  <span className="ambient-value">{Math.round(fraction * 100)}%</span>
+                </div>
+              );
+            })}
           </div>
         </div>
       </div>
-    </section>
+    </div>
   );
 }

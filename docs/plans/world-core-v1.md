@@ -1,0 +1,107 @@
+# World Core v1 — Plan & Decisions
+
+- **Status:** Approved 2027-01-01; execution started (Phase 0)
+- **Goal:** Perfect the core world simulation and lock its rules so every future
+  rule is an addition on a stable backbone.
+- **Source notes:** [`docs/notes/developers-musing.md`](../notes/developers-musing.md)
+- **Canonical spec (Phase 1 output):** `docs/spec/world-core-v1.md`
+- **Predecessor milestone:** M3 — Research editor (closed in Phase 0)
+
+## Approved decisions (2027-01-01)
+
+1. **Gravity vs. domain:** Gravity always acts, everywhere. The domain is only
+   the region where the caster can actively steer or sustain a released spell;
+   outside it, only the initial `PROPEL` plus ordinary physics apply. No free
+   hovering for any element.
+2. **Attraction cycle is the binding law:** Fire attracts Air, Air attracts
+   Water, Water attracts Earth, Earth attracts Fire. A magicule forms only when
+   all four elements are present; the ratio does not matter as long as each
+   element is present in sufficient concentration (`>= 1` unit each). No biome
+   is completely empty of an element (e.g., Ice keeps a tiny Fire
+   concentration). "Chaotic" mana is free elemental particles only (no stable
+   magicule binding).
+   - `DRAW` samples both bound magicules and free particles, but favors bound
+     magicules because free particles are harder to control.
+3. **v1 scope:** Physics backbone first — gravity/buoyancy, magicule
+   free/bound pools + cycle, vertical stratification, tails, domain control.
+   Fire/thermal chemistry (ignition, spread, Air as oxidizer, Earth ash, smoke,
+   cooling) is **v1.1**.
+4. **Tails are physical:** shed mass is deposited along the tail, so body
+   motion, element, and gravity affect the grid. Fire trails rise against
+   gravity and force; water trails follow gravity and force. Flicker is
+   deterministic.
+5. **Realism ceiling for v1:** a deterministic coarse continuum on the 160×90
+   grid at `dt = 0.1 s` (gravity in cells/s², buoyancy, drag, heat transfer,
+   reaction thresholds). Microscopic detail can be added later.
+6. **Housekeeping:** finish M3 docs, commit and push first. Developer's musings
+   stay as raw design notes under `docs/notes/` and are folded into
+   `docs/spec/world-core-v1.md`.
+
+## The plan
+
+### Phase 0 — close M3 (quick)
+
+Update the three docs, handle the musings file, commit M3, push, confirm
+CI/Pages.
+
+### Phase 1 — Rules canon (spec first, no code)
+
+Write `docs/spec/world-core-v1.md` as the single authority, with a **rule
+ledger** (Rule ID → statement → constants → system → tests → status).
+Coverage:
+
+- **Ontology:** free element particles, bound magicules (always a four-element
+  ratio vector), bodies, temperature, tower/domain. Only mana is fantasy;
+  everything else uses ordinary physics.
+- **Laws:** conservation per element; magicule composition + attraction cycle
+  binding/recombination; gravity on all mass; element-driven buoyancy/weight
+  (Earth-heavy falls, Air-rich rises, heat lifts Fire); domain control (what MT
+  lets the caster actually do); body dynamics (momentum, drag, propulsion vs.
+  gravity); tails as a derived physical consequence of element + gravity +
+  force; thermodynamics/fire chemistry; boundary/deposit rules.
+- **Canonical tick order** with fixed phase slots, so every future rule is
+  inserted into a phase rather than patched into ad-hoc code.
+- **Extension model:** new elements = rows in a data table (density/weight,
+  buoyancy, base temperature, attraction affinities) + rune metadata; new laws
+  = new phase/system; no editing of existing laws.
+- **Testable invariants:** conservation, gravity applies to every body
+  (including Air spells), Earth sinks / Air rises, tail orientation, no control
+  outside domain, binding cycle behavior, determinism (no RNG/wall clock).
+- **Exact constants** live in `content/` or `@arcane/schema`
+  (e.g. `content/world.json` + extended `content/elements.json`), never UI.
+
+### Phase 2 — Simulation backbone refactor (`@arcane/sim`)
+
+Split monolithic `Simulation` into an ordered phase pipeline (systems over a
+typed-array world state), data-driven element/world tables, while keeping
+`WorldPort`, `SimBody` outputs, renderer `RenderState`, and the
+language/editor untouched.
+
+### Phase 3 — Implement the locked laws in slices (each with tests)
+
+1. Gravity + momentum + buoyancy on bodies; domain control rule and control
+   loss outside `2 * MT`; re-baseline Fireball trajectory/costs.
+2. Explicit free/bound magicule pools + attraction-cycle binding/recombination
+   + "chaotic" biome; define what `sampleAmbient`/`DRAW` reads.
+3. Vertical equilibrium/stratification of loose mana (Earth-rich down, Air-rich
+   up).
+4. Element-driven tails in sim + renderer (fire flickers up/against force,
+   water trails down/with force, deterministic).
+5. Fire/thermal physics (ignition threshold, spread, Air as oxidizer, Earth
+   ash, smoke/gas, cooling) — **deferred to v1.1**.
+
+### Phase 4 — Freeze & verify
+
+Invariant test suite, CLI scenarios, chamber/HUD updates, docs + changelog,
+then tag "World Core v1.0" and resume M4/M5/M6 on top of it.
+
+## Phase tracker
+
+| Phase | Scope | Status |
+|---|---|---|
+| Phase 0 | Close M3 docs + commit + push + CI/Pages | In progress |
+| Phase 1 | Rules canon `docs/spec/world-core-v1.md` | Pending |
+| Phase 2 | `@arcane/sim` phase-pipeline backbone | Pending |
+| Phase 3 | Locked laws in slices (v1: gravity/domain, magicule pools + cycle, stratification, tails) | Pending |
+| Phase 4 | Freeze & verify, docs, tag | Pending |
+| v1.1 | Fire/thermal chemistry | Deferred |

@@ -25,6 +25,9 @@ describe('parseContent', () => {
     expect(content.biomes['hell']?.density).toBe(10);
     expect(content.elements.Fire.baseTemperatureK).toBe(700);
     expect(content.runes.DRAW.paramWeights).toEqual({ r: 0.5 });
+    expect(content.runes.DRAW.kind).toBe('source');
+    expect(content.runes.CONDENSE.kind).toBe('body');
+    expect(content.runes.RELEASE.kind).toBe('release');
   });
 
   it('normalizes biome mixes to fractions summing to 1', () => {
@@ -62,6 +65,13 @@ describe('parseContent', () => {
     const biome = raw.biomes.biomes[0] as (typeof raw.biomes.biomes)[number];
     biome.density = -1;
     expect(() => parseContent(raw)).toThrowError(ContentError);
+    expect(() => parseContent(raw)).toThrowError(/Invalid content/);
+  });
+
+  it('rejects a rune without a valid kind', () => {
+    const raw = rawContent();
+    const rune = raw.runes.runes[0] as Record<string, unknown>;
+    rune.kind = 'summon';
     expect(() => parseContent(raw)).toThrowError(/Invalid content/);
   });
 });

@@ -3,6 +3,7 @@
   "runes": [
     {
       "id": "DRAW",
+      "kind": "source",
       "glyph": "▽",
       "displayName": "Draw",
       "description": "Source. Draw ambient mana into the flow in a radius around the caster.",
@@ -11,6 +12,7 @@
     },
     {
       "id": "SELF",
+      "kind": "source",
       "glyph": "☉",
       "displayName": "Self",
       "description": "Source. Conjure pure personal mana of one element. Costs MP per unit.",
@@ -19,6 +21,7 @@
     },
     {
       "id": "FILTER",
+      "kind": "flow",
       "glyph": "◈",
       "displayName": "Filter",
       "description": "Flow. Keep only the chosen element from the incoming flow.",
@@ -27,6 +30,7 @@
     },
     {
       "id": "ATTUNE",
+      "kind": "flow",
       "glyph": "⟳",
       "displayName": "Attune",
       "description": "Flow. Transmute the whole incoming flow into one element at 50% efficiency.",
@@ -35,6 +39,7 @@
     },
     {
       "id": "TOPUP",
+      "kind": "flow",
       "glyph": "⊕",
       "displayName": "Top Up",
       "description": "Flow. Raise an element's flow to a minimum rate, supplementing from MP.",
@@ -43,6 +48,7 @@
     },
     {
       "id": "CONDENSE",
+      "kind": "body",
       "glyph": "⬤",
       "displayName": "Condense",
       "description": "Body. Accumulate the incoming flow into a body of the target mass.",
@@ -51,6 +57,7 @@
     },
     {
       "id": "HEAT",
+      "kind": "modifier",
       "glyph": "△",
       "displayName": "Heat",
       "description": "Modifier. Change the body's temperature by a signed amount in kelvin.",
@@ -59,6 +66,7 @@
     },
     {
       "id": "PROPEL",
+      "kind": "modifier",
       "glyph": "➤",
       "displayName": "Propel",
       "description": "Modifier. Give the body a direction and speed.",
@@ -67,6 +75,7 @@
     },
     {
       "id": "RELEASE",
+      "kind": "release",
       "glyph": "✧",
       "displayName": "Release",
       "description": "Release. Emit the completed body from the spell as an effect.",

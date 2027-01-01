@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { ELEMENT_IDS, ElementIdSchema, RUNE_NAMES } from './ids';
+import { ELEMENT_IDS, ElementIdSchema, RUNE_KINDS, RUNE_NAMES } from './ids';
 import type { ElementId, RuneName } from './ids';
 
 export const ElementSpecSchema = z.object({
@@ -27,6 +27,7 @@ export type BiomeSpec = z.infer<typeof BiomeSpecSchema>;
 
 export const RuneMetaSchema = z.object({
   id: z.enum(RUNE_NAMES),
+  kind: z.enum(RUNE_KINDS),
   glyph: z.string().min(1),
   displayName: z.string().min(1),
   description: z.string().default(''),
