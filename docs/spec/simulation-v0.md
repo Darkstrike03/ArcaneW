@@ -523,6 +523,17 @@ these are absorbed by the approved **World Core v1** plan
 
 ## 11. Change log
 
+- **World Core v1 Phase 3.3 (2027-01-01):** vertical stratification and
+  buoyancy flux are active (`stratification` between attraction and binding;
+  see `world-core-v1.md` G-2/E-2). Bound pools drift vertically as a unit by
+  composition weight; free elements drift by own element weight; hot mana
+  expands and rises; speed is `(G / looseDrag) * (1 - w_amb / w_eff)`
+  clamped to `±maxSettleSpeed`, conservative, simultaneous, edge-clamped,
+  with M-2 stability after. Uniform equilibrium ambient stays still, so
+  Fireball cast/trajectory reference numbers are unchanged; uniform Chaos
+  develops an emergent vertical gradient (Air/Fire up, Earth down, Water
+  neutral). `Simulation.ambientWeight` exposes the E-1 ambient weight.
+  Renderer unchanged.
 - **World Core v1 Phase 3.2 (2027-01-01):** magicule binding and the
   attraction cycle are active (`attraction` → `binding` between diffusion
   and body motion; see `world-core-v1.md` M-1–M-6). Added the shipped

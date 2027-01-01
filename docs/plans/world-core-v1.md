@@ -1,9 +1,9 @@
 # World Core v1 — Plan & Decisions
 
 - **Status:** Approved 2027-01-01; Phases 0–2 complete (M3 closed, canon spec
-  written, sim pipeline backbone landed); Phase 3 in progress (slices 1–2
-  done: gravity/domain/body control and magicule pools/cycle/sampling); next
-  is slice 3 (vertical stratification)
+  written, sim pipeline backbone landed); Phase 3 in progress (slices 1–3
+  done: gravity/domain/body control, magicule pools/cycle/sampling, and
+  vertical stratification); next is slice 4 (physical tails)
 - **Goal:** Perfect the core world simulation and lock its rules so every future
   rule is an addition on a stable backbone.
 - **Source notes:** [`docs/notes/developers-musing.md`](../notes/developers-musing.md)
@@ -134,7 +134,15 @@ language/editor untouched. Landed as `f8238c8`:
    Tests: `magicule.test.ts` (12 tests) + pool/transport/schema updates;
    15 files / 174 tests.
 3. Vertical equilibrium/stratification of loose mana (Earth-rich down, Air-rich
-   up).
+   up). — **done (`f8e5411`)**: `stratification` phase between attraction and
+   binding implements G-2/E-2. Bound pools settle as a unit by composition
+   weight; free elements settle by own weight; thermal expansion lightens hot
+   mana; speed `(G / looseDrag) * (1 - w_amb / w_eff)` clamped to
+   `±maxSettleSpeed`; simultaneous, conservative, edge-clamped, followed by
+   M-2 stability. `Simulation.ambientWeight` (E-1) exposed. Equilibrium bound
+   ambient stays still; uniform Chaos develops an emergent vertical gradient;
+   no cast/trajectory numbers changed. Tests: `stratification.test.ts`
+   (8 tests) + pools/magicule isolation; 16 files / 182 tests.
 4. Element-driven tails in sim + renderer (fire flickers up/against force,
    water trails down/with force, deterministic).
 5. Fire/thermal physics (ignition threshold, spread, Air as oxidizer, Earth
@@ -152,6 +160,6 @@ then tag "World Core v1.0" and resume M4/M5/M6 on top of it.
 | Phase 0 | Close M3 docs + commit + push + CI/Pages | Done (`f8b994a`) |
 | Phase 1 | Rules canon `docs/spec/world-core-v1.md` | Done (`0478ebb`) |
 | Phase 2 | `@arcane/sim` phase-pipeline backbone | Done (`f8238c8`) |
-| Phase 3 | Locked laws in slices (v1: gravity/domain, magicule pools + cycle, stratification, tails) | In progress — slices 1–2 done (`7f62f0f`, `da0e817`); slice 3 next |
+| Phase 3 | Locked laws in slices (v1: gravity/domain, magicule pools + cycle, stratification, tails) | In progress — slices 1–3 done (`7f62f0f`, `da0e817`, `f8e5411`); slice 4 (tails) next |
 | Phase 4 | Freeze & verify, docs, tag | Pending |
 | v1.1 | Fire/thermal chemistry | Deferred |

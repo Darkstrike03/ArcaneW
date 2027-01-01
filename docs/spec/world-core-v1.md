@@ -1,6 +1,6 @@
 # Arcane World — World Core v1 Specification
 
-- **Status:** Canon v1.0 (rules locked 2027-01-01; Phase 2 backbone, Phase 3.1 gravity/domain/body control, and Phase 3.2 magicule pools/cycle/sampling implemented; remaining laws land in Phases 3.3–4 of [`docs/plans/world-core-v1.md`](../plans/world-core-v1.md))
+- **Status:** Canon v1.0 (rules locked 2027-01-01; Phase 2 backbone, Phase 3.1 gravity/domain/body control, Phase 3.2 magicule pools/cycle/sampling, and Phase 3.3 vertical stratification implemented; tails and Phase 4 land in [`docs/plans/world-core-v1.md`](../plans/world-core-v1.md))
 - **Scope:** The world simulation after M3: ontology (free particles, bound magicules, bodies, tails, domain), locked physical laws, canonical tick order, content tables and constants, conservation/determinism invariants, extension model, and the compatibility contract with the language, editor, and renderer.
 - **Authority:** Where this spec and [`simulation-v0.md`](./simulation-v0.md) differ, **this spec wins** for simulation behavior. `simulation-v0.md` remains the historical M2/M2.1 record and still governs renderer pixel styling (§8 there) until amended.
 - **Related:** [`simulation-v0.md`](./simulation-v0.md) (M2/M2.1 prototype), [`language-v0.md`](./language-v0.md) (runtime, `WorldPort`, cost model), [`research-v0.md`](./research-v0.md) (editor), [`docs/plans/world-core-v1.md`](../plans/world-core-v1.md) (approved decisions and phases), [`docs/notes/developers-musing.md`](../notes/developers-musing.md) (raw design notes)
@@ -697,8 +697,10 @@ multiple biomes, MT values, and spell compositions.
   (domain radius 40) the body stays controlled for its full 3 s lifetime,
   expires on tick 30 at `(68, 45)` with velocity `(12, 0)`; with `MT = 0`
   it is ballistic and leaves via the bottom boundary on tick 30 at
-  `(65.3403, 85.9454)` with velocity `(10.3246, 27.3647)`. Recorded in §12
-  and `simulation-v0.md` §11.
+  `(65.3403, 85.9454)` with velocity `(10.3246, 27.3647)`. Phase 3.3
+  (stratification) leaves uniform equilibrium ambient pools stationary, so
+  no cast or trajectory reference numbers changed (Temperate, Hell, Ice, and
+  Chaos Fireball numbers stand). Recorded in §12 and `simulation-v0.md` §11.
 
 ------------------------------------------------------------------------
 
@@ -725,6 +727,32 @@ multiple biomes, MT values, and spell compositions.
 
 ## 12. Change log
 
+- **2027-01-01 — Phase 3.3 implementation (`f8e5411`):** vertical
+  stratification and buoyancy flux active (G-2, E-2) in a new
+  `stratification` phase between attraction and binding; pipeline slots are
+  `ambient` → `diffusion` → `attraction` → `stratification` → `binding` →
+  `bodyMotion` → `deposits` → `commit`. `Simulation.ambientWeight` exposes
+  `sum_e mix[e] * weight[e]` (E-1). For each cell, settling speed is
+  `clamp((G / looseDragPerSecond) * (1 - w_amb / w_eff), ±maxSettleSpeed)`
+  with `w_eff = max(minEffectiveWeight, w * (1 - thermalExpansionPerK *
+  max(0, T - ambientT)))`. Bound pools use their composition weight and move
+  as a unit (fraction `min(1, |v_y| * dt)` of every `bound[e]` moves to the
+  vertical neighbor, ratios preserved; totals change, free unchanged). Free
+  particles use their own element weight, each element moving independently
+  by the same fraction (totals and free change together). Fluxes are
+  simultaneous (old-state reads, scratch deltas), conservative,
+  edge-clamped without wrapping, no-op when nothing moves, and followed by
+  the M-2 stability scan (remainders pushed below U unbind to free).
+  Equilibrium all-bound ambient has `w_bound = w_amb` and stays still;
+  uniform chaos develops an emergent vertical gradient under relaxation +
+  diffusion + buoyancy (Air/Fire up, Earth down, Water neutral in Chaos).
+  No cast/trajectory reference numbers changed. Stabilization scan was
+  unrolled for performance. Tests: 16 files / 182 tests; new
+  `stratification.test.ts` (8 tests: equilibrium stillness, Earth-rich bound
+  downward ratio, Air-rich bound upward at clamp, free per-element weights,
+  hot vs cold free + heated bound pool, edge clamp, emergent gradient from
+  uniform chaos, sub-floor remainder unbind). Pools/magicule unit tests
+  freeze stratification via zero gravity where they isolate other laws.
 - **2027-01-01 — Phase 3.2 implementation (`da0e817`):** magicule pools and
   attraction cycle active; pipeline slots are now `ambient` → `diffusion` →
   `attraction` → `binding` → `bodyMotion` → `deposits` → `commit`.

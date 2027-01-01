@@ -1,7 +1,7 @@
 # Arcane World — Progress Tracker
 
-Last updated: **2027-01-01** (after World Core v1 Phase 3.2 — magicule
-binding, attraction cycle, bound-weighted sampling, shipped chaotic biome).
+Last updated: **2027-01-01** (after World Core v1 Phase 3.3 — vertical
+stratification and buoyancy flux).
 
 This file is the quickest way to see where the project is, what was just
 done, and what comes next. Specifications stay in `docs/spec/`; plans in
@@ -18,7 +18,7 @@ and [`world-core-v1.md`](./plans/world-core-v1.md).
 | M2 — Pixel prototype | pixel mana simulation, Canvas 2D renderer, web test chamber | Done |
 | M2.1 — Visual refinement | magicules, black chamber, domain ring, tower/gather visuals, thermal ramp | Done |
 | **M3 — Research editor** | React Flow rune editor, editable source, inspector, spellbook, glyph kinds | **Done (current)** |
-| **World Core v1** | lock world simulation rules: canon spec, phase-pipeline sim, gravity/domain, magicule pools + cycle, stratification, tails | **In progress — Phases 0–2 done; Phase 3 slices 1–2 done; slice 3 (stratification) next** |
+| **World Core v1** | lock world simulation rules: canon spec, phase-pipeline sim, gravity/domain, magicule pools + cycle, stratification, tails | **In progress — Phases 0–2 done; Phase 3 slices 1–3 done; slice 4 (tails) next** |
 | M4 — Shapes | SVG spell board, planar-graph compiler → same IR | Planned (after World Core v1) |
 | M5 — Created Magic | style schemas, palette evaluation in renderer | Planned |
 | M6 — Arena | ArenaMap schema, LDtk converter, entities/statuses, MT casting | Planned |
@@ -29,7 +29,7 @@ and [`world-core-v1.md`](./plans/world-core-v1.md).
 - Monorepo: `@arcane/schema`, `@arcane/core`, `@arcane/sim`,
   `@arcane/renderer`, `@arcane/cli`, `apps/web`, `content/`, `docs/spec/`,
   `docs/plans/`, `docs/notes/`.
-- Tests: 15 Vitest files, 174 tests (schema, core, sim, renderer, cli,
+- Tests: 16 Vitest files, 182 tests (schema, core, sim, renderer, cli,
   web editor-logic).
 - Checks: `npm run typecheck`, `npm test`, `npm run build`.
 - Web app: Vite + React, Research editor + test chamber live at
@@ -45,7 +45,10 @@ and [`world-core-v1.md`](./plans/world-core-v1.md).
   10); the new shipped chaotic biome **Chaos** samples at density 5
   (`freeDrawWeight = 0.5`), so Fireball there needs 13.5 MP/s resonance:
   MP 0 fails `INSUFFICIENT_RESONANCE`, MP 50 succeeds in 13 ticks spending
-  17.55 MP / 13 MT for the same 10.4-mass body.
+  17.55 MP / 13 MT for the same 10.4-mass body. Phase 3.3 changed no cast
+  or trajectory reference numbers (uniform equilibrium ambient pools stay
+  still; uniform Chaos develops an emergent vertical gradient without
+  affecting the Fireball resonance baseline).
 - World Core v1 canon is written: [`docs/spec/world-core-v1.md`](./spec/world-core-v1.md)
   (rule ledger W/C/M/G/D/B/T/E/X, canonical tick order, constants tables,
   invariants I1–I12). It supersedes `simulation-v0.md` for simulation
@@ -83,8 +86,22 @@ and [`world-core-v1.md`](./plans/world-core-v1.md).
   (Chaos, density 10, equal 25% mix, `chaotic: true`, ambient weight 1.0,
   394.75 K); its reset is free-only. `sampleAmbient` is bound-weighted
   (`bound + 0.5 × free`), remains a pure read, and falls back to biome
-  targets when no effective mana is present. No stratification or tail
-  parcels yet.
+  targets when no effective mana is present. No tail parcels yet.
+- World Core v1 Phase 3.3 landed (`f8e5411`): `stratification` is active
+  between attraction and binding, so the live pipeline is `ambient →
+  diffusion → attraction → stratification → binding → bodyMotion → deposits
+  → commit`. Bound pools settle vertically as a unit using composition
+  weight + thermal expansion (fraction `min(1, |v_y| dt)` of every
+  `bound[e]` moves to the vertical neighbor, ratios preserved; totals
+  change, free unchanged); free particles settle per element by own weight
+  with the same thermal adjustment. Speed is
+  `clamp((G / looseDragPerSecond) * (1 - w_amb / w_eff), ±maxSettleSpeed)`;
+  fluxes are simultaneous, conservative, edge-clamped without wrapping,
+  skipped when nothing moves, and followed by the M-2 stability scan.
+  Equilibrium bound ambient (`w_bound = w_amb`) stays still; uniform Chaos
+  develops an emergent vertical gradient (Air/Fire up, Earth down, Water
+  neutral). `Simulation.ambientWeight` (E-1) exposed. No cast/trajectory
+  numbers changed. Still no tail parcels.
 
 ### M3 delivered
 
@@ -211,9 +228,8 @@ Approved decisions:
 
 ## Next up
 
-1. **World Core v1** (current): Phases 0–2 and Phase 3 slices 1–2 are done.
+1. **World Core v1** (current): Phases 0–2 and Phase 3 slices 1–3 are done.
    Next:
-   - Phase 3 slice 3: vertical stratification / buoyancy flux (G-2, E-2);
    - Phase 3 slice 4: physical tail parcels in sim + renderer (T-1–T-3);
    - Phase 4: invariant suite, CLI scenarios, HUD/docs, tag World Core
      v1.0. Fire/thermal chemistry stays v1.1.
@@ -221,6 +237,16 @@ Approved decisions:
    `simulation-v0.md` §10.1 and `world-core-v1.md` §11 for deferred items).
 
 ## Session log
+
+- **2027-01-01 — World Core v1 Phase 3.3 (`f8e5411`):** `stratification.ts`
+  (G-2, E-2) wired between attraction and binding; `Simulation.ambientWeight`
+  (E-1); optimized stabilization scan; new `stratification.test.ts`
+  (8 tests: equilibrium stillness, Earth-rich bound settle with ratio,
+  Air-rich bound rise clamp, free per-element weights, hot vs cold free and
+  heated bound, edge clamp, emergent gradient from uniform Chaos, sub-floor
+  remainder unbind); pools/magicule unit tests isolate other laws by
+  zero-gravity content; no cast/trajectory reference numbers changed.
+  174 → 182 tests; typecheck/test/build green.
 
 - **2027-01-01 — World Core v1 Phase 3.2 (`da0e817`):** `attraction.ts`
   (M-3) + `binding.ts` (M-1/M-2/M-4) wired into the pipeline; M-6
