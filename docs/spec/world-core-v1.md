@@ -1,6 +1,6 @@
 # Arcane World — World Core v1 Specification
 
-- **Status:** Canon v1.0 (rules locked 2027-01-01; implementations land in Phases 2–4 of [`docs/plans/world-core-v1.md`](../plans/world-core-v1.md))
+- **Status:** Canon v1.0 (rules locked 2027-01-01; Phase 2 backbone implemented, Phase 3 laws land in Phases 3–4 of [`docs/plans/world-core-v1.md`](../plans/world-core-v1.md))
 - **Scope:** The world simulation after M3: ontology (free particles, bound magicules, bodies, tails, domain), locked physical laws, canonical tick order, content tables and constants, conservation/determinism invariants, extension model, and the compatibility contract with the language, editor, and renderer.
 - **Authority:** Where this spec and [`simulation-v0.md`](./simulation-v0.md) differ, **this spec wins** for simulation behavior. `simulation-v0.md` remains the historical M2/M2.1 record and still governs renderer pixel styling (§8 there) until amended.
 - **Related:** [`simulation-v0.md`](./simulation-v0.md) (M2/M2.1 prototype), [`language-v0.md`](./language-v0.md) (runtime, `WorldPort`, cost model), [`research-v0.md`](./research-v0.md) (editor), [`docs/plans/world-core-v1.md`](../plans/world-core-v1.md) (approved decisions and phases), [`docs/notes/developers-musing.md`](../notes/developers-musing.md) (raw design notes)
@@ -94,6 +94,11 @@ Per simulation:
 - Per cell: `free[e]` (4 `Float32Array`s), `bound[e]` (4 `Float32Array`s),
   `temperature` (1 `Float32Array`).
 - Derived read-only views: `total[e] = free[e] + bound[e]`.
+
+**Storage note:** `free[e]`, `bound[e]`, and `total[e]` are three views of the
+same state; an implementation may store any two and derive the third.
+`@arcane/sim` stores `total` (`amounts`, so legacy readers stay exact) and
+`free` (`freeAmounts`), deriving `bound` (`boundAmounts`).
 
 **Pool invariants (must hold after every phase):**
 
@@ -707,6 +712,20 @@ multiple biomes, MT values, and spell compositions.
 
 ## 12. Change log
 
+- **2027-01-01 — Phase 2 implementation (`f8238c8`):** content tables
+  landed (`content/world.json`; `elements.json` weight/`attractedTo`/
+  `diffusionPerTick`/`tail`; biome `chaotic` flag and M-4/E-1 invariants in
+  `parseContent`). `@arcane/sim` split into `SimCore` (typed-array pools),
+  an ordered phase pipeline (`PHASE_SLOTS`; active slots `ambient`,
+  `diffusion`, `bodyMotion`, `deposits`, `commit`; reserved slots declared),
+  and a `Simulation` facade. `@arcane/sim` stores `total` + `free` and
+  derives `bound` (storage note, §3). Active Phase 2 laws: W-1, W-2, W-3,
+  C-1, C-2, M-5, E-1 — reset initializes all-bound in shipped biomes (free
+  in chaotic/unbindable ambients), deposits go to free pools, ambient adds
+  to free/removes bound-first, and M-2 stability unbinds cells after
+  ambient/diffusion/deposits. No gravity, attraction, stratification,
+  binding, or tail parcels yet, so v0-visible trajectories and reference
+  numbers are unchanged. Tests: 13 files / 154 tests.
 - **2027-01-01 — World Core v1 canon (Phase 1):** locked ontology (free
   particles, bound magicules, bodies, tail parcels), laws G-1–G-4, M-1–M-6,
   D-1–D-3, B-1–B-3, T-1–T-3, E-1–E-3, C-1–C-2, X-1; canonical tick order with

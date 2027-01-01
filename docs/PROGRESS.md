@@ -1,7 +1,7 @@
 # Arcane World — Progress Tracker
 
-Last updated: **2027-01-01** (after M3 — Research editor and the World Core
-v1 plan approval).
+Last updated: **2027-01-01** (after World Core v1 Phase 2 — simulation
+backbone, `content/world.json`, pools + phase pipeline).
 
 This file is the quickest way to see where the project is, what was just
 done, and what comes next. Specifications stay in `docs/spec/`; plans in
@@ -18,7 +18,7 @@ and [`world-core-v1.md`](./plans/world-core-v1.md).
 | M2 — Pixel prototype | pixel mana simulation, Canvas 2D renderer, web test chamber | Done |
 | M2.1 — Visual refinement | magicules, black chamber, domain ring, tower/gather visuals, thermal ramp | Done |
 | **M3 — Research editor** | React Flow rune editor, editable source, inspector, spellbook, glyph kinds | **Done (current)** |
-| **World Core v1** | lock world simulation rules: canon spec, phase-pipeline sim, gravity/domain, magicule pools + cycle, stratification, tails | **In progress — Phases 0–1 done, Phase 2 next** |
+| **World Core v1** | lock world simulation rules: canon spec, phase-pipeline sim, gravity/domain, magicule pools + cycle, stratification, tails | **In progress — Phases 0–2 done, Phase 3 next** |
 | M4 — Shapes | SVG spell board, planar-graph compiler → same IR | Planned (after World Core v1) |
 | M5 — Created Magic | style schemas, palette evaluation in renderer | Planned |
 | M6 — Arena | ArenaMap schema, LDtk converter, entities/statuses, MT casting | Planned |
@@ -29,8 +29,8 @@ and [`world-core-v1.md`](./plans/world-core-v1.md).
 - Monorepo: `@arcane/schema`, `@arcane/core`, `@arcane/sim`,
   `@arcane/renderer`, `@arcane/cli`, `apps/web`, `content/`, `docs/spec/`,
   `docs/plans/`, `docs/notes/`.
-- Tests: 12 Vitest files, 138 tests (schema, core, sim, renderer, cli;
-  plus 4 web editor-logic files, 40 tests).
+- Tests: 13 Vitest files, 154 tests (schema, core, sim, renderer, cli,
+  web editor-logic).
 - Checks: `npm run typecheck`, `npm test`, `npm run build`.
 - Web app: Vite + React, Research editor + test chamber live at
   https://darkstrike03.github.io/ArcaneW/ (GitHub Pages from `main`).
@@ -42,6 +42,20 @@ and [`world-core-v1.md`](./plans/world-core-v1.md).
   (rule ledger W/C/M/G/D/B/T/E/X, canonical tick order, constants tables,
   invariants I1–I12). It supersedes `simulation-v0.md` for simulation
   behavior once implemented.
+- World Core v1 Phase 2 landed (`f8238c8`): `content/world.json` holds all
+  v1 constants; `elements.json` gained `weight`, `attractedTo`,
+  `diffusionPerTick`, `tail`; biomes gained `chaotic` (default `false`);
+  `parseContent` enforces all-four-elements and binding-floor invariants.
+  `@arcane/sim` is now `SimCore` pools + canon-ordered phase pipeline
+  (`PHASE_SLOTS`; active `ambient → diffusion → bodyMotion → deposits →
+  commit`, reserved slots declared) behind the unchanged `Simulation`
+  facade. Pools store `total` (`amounts`) + `free` (`freeAmounts`) and
+  derive `bound` (`boundAmounts`); reset is all-bound in shipped biomes;
+  terminal deposits queue into the `deposits` phase and land in free pools;
+  ambient adds to free / removes bound-first; M-2 stability unbinds cells
+  below the 0.1 floor after ambient, diffusion, and deposits. No gravity,
+  attraction, stratification, binding, or tail parcels yet, so v0-visible
+  behavior and the Fireball reference numbers above are unchanged.
 
 ### M3 delivered
 
@@ -168,13 +182,10 @@ Approved decisions:
 
 ## Next up
 
-1. **World Core v1** (current): Phases 0–1 are done. Next:
-   - Phase 2: refactor `@arcane/sim` into an ordered phase pipeline over
-     typed arrays with `content/world.json` and data-driven element/biome
-     tables, keeping WorldPort/SimBody/RenderState/language/editor intact;
+1. **World Core v1** (current): Phases 0–2 are done. Next:
    - Phase 3: locked laws in slices, each with invariant tests — (1)
      gravity/domain control, (2) magicule pools + cycle + chaotic biome,
-     (3) vertical stratification, (4) tails; Re-baseline Fireball numbers;
+     (3) vertical stratification, (4) tails; re-baseline Fireball numbers;
      fire/thermal chemistry stays v1.1;
    - Phase 4: invariant suite, CLI scenarios, HUD/docs, tag World Core
      v1.0.
@@ -182,6 +193,17 @@ Approved decisions:
    `simulation-v0.md` §10.1 and `world-core-v1.md` §11 for deferred items).
 
 ## Session log
+
+- **2027-01-01 — World Core v1 Phase 2 (`f8238c8`):** added
+  `content/world.json` + `WorldSpecSchema`, element fields (`weight`,
+  `attractedTo`, `diffusionPerTick`, `tail`), biome `chaotic` flag and
+  M-4/E-1 content invariants; refactored `@arcane/sim` into `SimCore`
+  (total + free pools, derived bound) + canon-ordered phase pipeline
+  (`PHASE_SLOTS` with active ambient/diffusion/bodyMotion/deposits/commit)
+  + `Simulation` facade; queued terminal deposits into the `deposits` phase;
+  added `spawnSpeed` and `tailParcels` state; tests 138 → 154 (new
+  `pools.test.ts` + schema world/biome tests); v0 behavior and reference
+  numbers unchanged; typecheck/test/build green.
 
 - **2027-01-01 — World Core v1 canon (Phase 1):** wrote
   `docs/spec/world-core-v1.md` (ontology, locked laws G/M/D/B/T/E/C/X, rule

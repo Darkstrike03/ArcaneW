@@ -1,7 +1,7 @@
 # World Core v1 — Plan & Decisions
 
-- **Status:** Approved 2027-01-01; Phases 0–1 complete (M3 closed, canon spec
-  written); Phase 2 next
+- **Status:** Approved 2027-01-01; Phases 0–2 complete (M3 closed, canon spec
+  written, sim pipeline backbone landed); Phase 3 next
 - **Goal:** Perfect the core world simulation and lock its rules so every future
   rule is an addition on a stable backbone.
 - **Source notes:** [`docs/notes/developers-musing.md`](../notes/developers-musing.md)
@@ -80,12 +80,31 @@ extension model, and compatibility/migration notes. Coverage:
 - **Exact constants** live in `content/` or `@arcane/schema`
   (e.g. `content/world.json` + extended `content/elements.json`), never UI.
 
-### Phase 2 — Simulation backbone refactor (`@arcane/sim`)
+### Phase 2 — Simulation backbone refactor (`@arcane/sim`) (done 2027-01-01)
 
 Split monolithic `Simulation` into an ordered phase pipeline (systems over a
 typed-array world state), data-driven element/world tables, while keeping
 `WorldPort`, `SimBody` outputs, renderer `RenderState`, and the
-language/editor untouched.
+language/editor untouched. Landed as `f8238c8`:
+
+- `content/world.json` + `WorldSpecSchema`; `elements.json` gained `weight`,
+  `attractedTo`, `diffusionPerTick`, `tail`; biomes gained `chaotic`
+  (default `false`) with all-elements/binding-floor validation in
+  `parseContent`.
+- `SimCore` stores `total` (`amounts` = `free + bound`) and `free`
+  (`freeAmounts`), derives `bound` (`boundAmounts`); `Simulation` is a
+  facade with the same public surface plus `world`, `freeAmounts`,
+  `boundAmounts`, `tailParcels`, `activePhaseSlots`.
+- Canonical `PHASE_SLOTS` with active systems `ambient → diffusion →
+  bodyMotion → deposits → commit` (reserved slots declared for Phase 3);
+  terminal body deposits are queued in `bodyMotion` and applied in
+  `deposits`.
+- Phase 2 laws active: W-1/W-2/W-3/C-1/C-2/M-5/E-1 (pools, reset
+  all-bound vs free, ambient add-to-free/remove-bound-first, M-2 stability
+  unbinding after ambient/diffusion/deposits, deposit-to-free). v0-visible
+  behavior and reference numbers preserved; tails/gravity/binding deferred.
+- Tests: schema world/element/biome invariants + new `pools.test.ts`;
+  13 Vitest files / 154 tests green; typecheck + build green.
 
 ### Phase 3 — Implement the locked laws in slices (each with tests)
 
@@ -110,8 +129,8 @@ then tag "World Core v1.0" and resume M4/M5/M6 on top of it.
 | Phase | Scope | Status |
 |---|---|---|
 | Phase 0 | Close M3 docs + commit + push + CI/Pages | Done (`f8b994a`) |
-| Phase 1 | Rules canon `docs/spec/world-core-v1.md` | Done |
-| Phase 2 | `@arcane/sim` phase-pipeline backbone | Next |
-| Phase 3 | Locked laws in slices (v1: gravity/domain, magicule pools + cycle, stratification, tails) | Pending |
+| Phase 1 | Rules canon `docs/spec/world-core-v1.md` | Done (`0478ebb`) |
+| Phase 2 | `@arcane/sim` phase-pipeline backbone | Done (`f8238c8`) |
+| Phase 3 | Locked laws in slices (v1: gravity/domain, magicule pools + cycle, stratification, tails) | Next |
 | Phase 4 | Freeze & verify, docs, tag | Pending |
 | v1.1 | Fire/thermal chemistry | Deferred |
