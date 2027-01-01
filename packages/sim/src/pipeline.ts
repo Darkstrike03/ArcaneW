@@ -6,6 +6,7 @@ import { runBodyMotion } from './phases/bodyMotion';
 import { runCommit } from './phases/commit';
 import { runDeposits } from './phases/deposits';
 import { runDiffusion } from './phases/diffusion';
+import { runStratification } from './phases/stratification';
 
 export const PHASE_SLOTS = [
   'ambient',
@@ -34,6 +35,7 @@ export function createPipeline(): readonly PhaseEntry[] {
     { slot: 'ambient', run: runAmbient },
     { slot: 'diffusion', run: runDiffusion },
     { slot: 'attraction', run: runAttraction },
+    { slot: 'stratification', run: runStratification },
     { slot: 'binding', run: runBinding },
     { slot: 'bodyMotion', run: runBodyMotion },
     { slot: 'deposits', run: runDeposits },

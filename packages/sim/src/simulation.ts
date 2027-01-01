@@ -62,9 +62,11 @@ export class Simulation {
     const density = options.biome.density;
     const ambientTarget = zeroRates();
     let ambientTemperatureK = 0;
+    let ambientWeight = 0;
     for (const id of ELEMENT_IDS) {
       ambientTarget[id] = density * mix[id];
       ambientTemperatureK += mix[id] * options.elements[id].baseTemperatureK;
+      ambientWeight += mix[id] * options.elements[id].weight;
     }
     const caster = options.caster ?? {
       x: Math.floor(width * 0.2),
@@ -84,6 +86,7 @@ export class Simulation {
       mt,
       ambient: { density, temperatureK: ambientTemperatureK, mix },
       ambientTarget,
+      ambientWeight,
     });
     this.phaseEntries = createPipeline();
   }
@@ -131,6 +134,11 @@ export class Simulation {
 
   get ambientTarget(): Record<ElementId, number> {
     return this.core.ambientTarget;
+  }
+
+  /** Ambient effective weight `sum_e mix[e] * weight[e]` (E-1). */
+  get ambientWeight(): number {
+    return this.core.ambientWeight;
   }
 
   /** Canonical total mana per element per cell: `total[e] = free[e] + bound[e]`. */

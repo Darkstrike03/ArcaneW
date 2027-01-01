@@ -37,12 +37,17 @@ function makeEffect(overrides: Partial<ProjectileEffect> = {}): ProjectileEffect
   };
 }
 
-function contentWithMagicule(overrides: Partial<Content['world']['magicule']>): Content {
+function contentWithMagicule(
+  overrides: Partial<Content['world']['magicule']>,
+  freezeStratification = false,
+): Content {
   const rawWorld = JSON.parse(JSON.stringify(world)) as {
     magicule: Record<string, number>;
+    gravityCellsPerS2: number;
     [key: string]: unknown;
   };
   rawWorld.magicule = { ...rawWorld.magicule, ...overrides };
+  if (freezeStratification) rawWorld.gravityCellsPerS2 = 0;
   return parseContent({
     elements: JSON.parse(JSON.stringify(elements)),
     biomes: JSON.parse(JSON.stringify(biomes)),
@@ -92,6 +97,7 @@ describe('Simulation phase pipeline', () => {
       'ambient',
       'diffusion',
       'attraction',
+      'stratification',
       'binding',
       'bodyMotion',
       'deposits',
@@ -164,8 +170,9 @@ describe('Simulation mana pools', () => {
   it('ambient relaxation adds to free pools and removes bound before free', () => {
     const physics = { ...FROZEN_PHYSICS, ambientRelaxPerSecond: 0.25 };
     const rate = 0.25 * 0.1;
+    const quiet = contentWithMagicule({}, true);
 
-    const gain = createSimulation(content, 'temperate', { width: 16, height: 8, physics });
+    const gain = createSimulation(quiet, 'temperate', { width: 16, height: 8, physics });
     const gainIdx = 4 * gain.width + 8;
     const targetFire = gain.ambientTarget.Fire;
     gain.amounts.Fire[gainIdx] = targetFire / 2;
@@ -175,7 +182,7 @@ describe('Simulation mana pools', () => {
     expect(gain.freeAmounts.Fire[gainIdx] ?? 0).toBeCloseTo((targetFire - gainBefore) * rate, 5);
     expect(gain.boundAmounts.Fire[gainIdx] ?? 0).toBeCloseTo(gainBefore, 5);
 
-    const drain = createSimulation(content, 'temperate', { width: 16, height: 8, physics });
+    const drain = createSimulation(quiet, 'temperate', { width: 16, height: 8, physics });
     const drainIdx = 4 * drain.width + 8;
     drain.amounts.Fire[drainIdx] = targetFire + 5;
     const drainBefore = drain.amounts.Fire[drainIdx] ?? 0;
@@ -184,7 +191,7 @@ describe('Simulation mana pools', () => {
     expect(drain.freeAmounts.Fire[drainIdx] ?? 0).toBe(0);
     expect(drain.boundAmounts.Fire[drainIdx] ?? 0).toBeCloseTo(drainBefore - 5 * rate, 5);
 
-    const spill = createSimulation(content, 'temperate', { width: 16, height: 8, physics });
+    const spill = createSimulation(quiet, 'temperate', { width: 16, height: 8, physics });
     const spillIdx = 4 * spill.width + 8;
     spill.amounts.Fire[spillIdx] = 10;
     spill.freeAmounts.Fire[spillIdx] = 9.95;
@@ -213,7 +220,7 @@ describe('Simulation mana pools', () => {
   });
 
   it('unbinds cells whose bound pool drops below the floor without changing totals', () => {
-    const quiet = contentWithMagicule({ bindRatePerSecond: 0, attractionDriftPerSecond: 0 });
+    const quiet = contentWithMagicule({ bindRatePerSecond: 0, attractionDriftPerSecond: 0 }, true);
     const sim = createSimulation(quiet, 'temperate', { width: 16, height: 8, physics: FROZEN_PHYSICS });
     const idx = 4 * sim.width + 8;
     sim.amounts.Earth[idx] = 0.05;
@@ -236,7 +243,7 @@ describe('Simulation mana pools', () => {
       ...FROZEN_PHYSICS,
       elementDiffusionPerTick: { Air: 0, Water: 0, Fire: 0.05, Earth: 0 },
     };
-    const quiet = contentWithMagicule({ bindRatePerSecond: 0, attractionDriftPerSecond: 0 });
+    const quiet = contentWithMagicule({ bindRatePerSecond: 0, attractionDriftPerSecond: 0 }, true);
     const sim = createSimulation(quiet, 'temperate', { width: 24, height: 12, physics });
     const idx = 6 * sim.width + 12;
     for (const neighbor of [idx - 1, idx + 1, idx - sim.width, idx + sim.width]) {

@@ -32,6 +32,7 @@ export interface SimCoreInit {
   mt: number;
   ambient: AmbientView;
   ambientTarget: Record<ElementId, number>;
+  ambientWeight: number;
 }
 
 export class SimCore {
@@ -46,6 +47,7 @@ export class SimCore {
   mt: number;
   readonly ambient: AmbientView;
   readonly ambientTarget: Record<ElementId, number>;
+  readonly ambientWeight: number;
   /** Stored canonical total mana: `total[e] = free[e] + bound[e]`. */
   readonly amounts: Record<ElementId, Float32Array>;
   readonly freePools: Record<ElementId, Float32Array>;
@@ -53,6 +55,8 @@ export class SimCore {
   readonly tempScratch: Float32Array;
   readonly totalScratch: Record<ElementId, Float32Array>;
   readonly freeScratch: Record<ElementId, Float32Array>;
+  private readonly totalsByElement: Float32Array[];
+  private readonly freesByElement: Float32Array[];
 
   tick = 0;
   timeSeconds = 0;
@@ -74,6 +78,7 @@ export class SimCore {
     this.mt = init.mt;
     this.ambient = init.ambient;
     this.ambientTarget = init.ambientTarget;
+    this.ambientWeight = init.ambientWeight;
 
     const size = this.width * this.height;
     this.amounts = makeElementArrays(size);
@@ -82,6 +87,8 @@ export class SimCore {
     this.freeScratch = makeElementArrays(size);
     this.temperature = new Float32Array(size);
     this.tempScratch = new Float32Array(size);
+    this.totalsByElement = ELEMENT_IDS.map((id) => this.amounts[id]);
+    this.freesByElement = ELEMENT_IDS.map((id) => this.freePools[id]);
     this.reset();
   }
 
@@ -222,22 +229,46 @@ export class SimCore {
   stabilize(): void {
     const minUnit = this.world.magicule.minUnitPerElement;
     const size = this.cellCount;
+    const ta = this.totalsByElement[0]!;
+    const tb = this.totalsByElement[1]!;
+    const tc = this.totalsByElement[2]!;
+    const td = this.totalsByElement[3]!;
+    const fa = this.freesByElement[0]!;
+    const fb = this.freesByElement[1]!;
+    const fc = this.freesByElement[2]!;
+    const fd = this.freesByElement[3]!;
     for (let i = 0; i < size; i += 1) {
+      const totalA = ta[i]!;
+      const totalB = tb[i]!;
+      const totalC = tc[i]!;
+      const totalD = td[i]!;
+      let freeA = fa[i]!;
+      let freeB = fb[i]!;
+      let freeC = fc[i]!;
+      let freeD = fd[i]!;
       let invalid = false;
-      for (const id of ELEMENT_IDS) {
-        const total = this.amounts[id][i] ?? 0;
-        const free = this.freePools[id][i] ?? 0;
-        const bound = total - free;
-        if (bound < 0) {
-          this.freePools[id][i] = total;
-        } else if (bound > 0 && bound < minUnit) {
-          invalid = true;
-        }
-      }
+      const boundA = totalA - freeA;
+      if (boundA < 0) freeA = totalA;
+      else if (boundA > 0 && boundA < minUnit) invalid = true;
+      const boundB = totalB - freeB;
+      if (boundB < 0) freeB = totalB;
+      else if (boundB > 0 && boundB < minUnit) invalid = true;
+      const boundC = totalC - freeC;
+      if (boundC < 0) freeC = totalC;
+      else if (boundC > 0 && boundC < minUnit) invalid = true;
+      const boundD = totalD - freeD;
+      if (boundD < 0) freeD = totalD;
+      else if (boundD > 0 && boundD < minUnit) invalid = true;
       if (invalid) {
-        for (const id of ELEMENT_IDS) {
-          this.freePools[id][i] = this.amounts[id][i] ?? 0;
-        }
+        fa[i] = totalA;
+        fb[i] = totalB;
+        fc[i] = totalC;
+        fd[i] = totalD;
+      } else {
+        fa[i] = freeA;
+        fb[i] = freeB;
+        fc[i] = freeC;
+        fd[i] = freeD;
       }
     }
   }

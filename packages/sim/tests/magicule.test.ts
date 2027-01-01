@@ -21,12 +21,17 @@ const FROZEN_PHYSICS: PhysicsParams = {
   pixelsPerMassUnit: 12,
 };
 
-function contentWithMagicule(overrides: Partial<Content['world']['magicule']>): Content {
+function contentWithMagicule(
+  overrides: Partial<Content['world']['magicule']>,
+  freezeStratification = false,
+): Content {
   const rawWorld = JSON.parse(JSON.stringify(world)) as {
     magicule: Record<string, number>;
+    gravityCellsPerS2: number;
     [key: string]: unknown;
   };
   rawWorld.magicule = { ...rawWorld.magicule, ...overrides };
+  if (freezeStratification) rawWorld.gravityCellsPerS2 = 0;
   return parseContent({
     elements: JSON.parse(JSON.stringify(elements)),
     biomes: JSON.parse(JSON.stringify(biomes)),
@@ -61,7 +66,10 @@ function expectPoolInvariants(sim: Simulation): void {
 
 describe('Magicule binding and stability (M-1, M-2)', () => {
   it('binds free pools proportionally once all four elements meet the floor', () => {
-    const bindingOnly = contentWithMagicule({ attractionDriftPerSecond: 0, bindRatePerSecond: 0.5 });
+    const bindingOnly = contentWithMagicule(
+      { attractionDriftPerSecond: 0, bindRatePerSecond: 0.5 },
+      true,
+    );
     const sim = createSimulation(bindingOnly, 'temperate', { width: 12, height: 8, physics: FROZEN_PHYSICS });
     const idx = 4 * sim.width + 5;
     const initial: Record<ElementId, number> = { Air: 8, Water: 4, Fire: 4, Earth: 5 };
@@ -96,7 +104,7 @@ describe('Magicule binding and stability (M-1, M-2)', () => {
   });
 
   it('never binds a cell missing an element at or above the floor', () => {
-    const bindingOnly = contentWithMagicule({ attractionDriftPerSecond: 0 });
+    const bindingOnly = contentWithMagicule({ attractionDriftPerSecond: 0 }, true);
     const sim = createSimulation(bindingOnly, 'temperate', { width: 12, height: 8, physics: FROZEN_PHYSICS });
     const idx = 4 * sim.width + 5;
     const initial: Record<ElementId, number> = { Air: 5, Water: 5, Fire: 5, Earth: 0.09 };
@@ -111,7 +119,7 @@ describe('Magicule binding and stability (M-1, M-2)', () => {
   });
 
   it('unbinds bound pools that would sit below the floor after binding', () => {
-    const bindingOnly = contentWithMagicule({ attractionDriftPerSecond: 0 });
+    const bindingOnly = contentWithMagicule({ attractionDriftPerSecond: 0 }, true);
     const sim = createSimulation(bindingOnly, 'temperate', { width: 12, height: 8, physics: FROZEN_PHYSICS });
     const idx = 4 * sim.width + 5;
     const initial: Record<ElementId, number> = { Air: 0.1, Water: 0.1, Fire: 0.1, Earth: 0.1 };
@@ -215,7 +223,7 @@ describe('Attraction cycle (M-3)', () => {
   });
 
   it('never attraction-drifts bound magicules', () => {
-    const noBind = contentWithMagicule({ bindRatePerSecond: 0 });
+    const noBind = contentWithMagicule({ bindRatePerSecond: 0 }, true);
     const sim = createSimulation(noBind, 'temperate', { width: 12, height: 8, physics: FROZEN_PHYSICS });
     const center = 4 * sim.width + 5;
     const right = center + 1;
@@ -258,7 +266,8 @@ describe('Attraction cycle (M-3)', () => {
   });
 
   it('recombines a broken pool once the missing element drifts back in', () => {
-    const sim = createSimulation(content, 'temperate', { width: 12, height: 8, physics: FROZEN_PHYSICS });
+    const quiet = contentWithMagicule({}, true);
+    const sim = createSimulation(quiet, 'temperate', { width: 12, height: 8, physics: FROZEN_PHYSICS });
     const target = 4 * sim.width + 4;
     const source = target + 1;
     const base: Record<ElementId, number> = { Air: 3, Water: 3, Fire: 0.05, Earth: 3 };
