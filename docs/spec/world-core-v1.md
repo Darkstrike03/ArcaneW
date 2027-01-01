@@ -1,6 +1,6 @@
 # Arcane World — World Core v1 Specification
 
-- **Status:** Canon v1.0 (rules locked 2027-01-01; Phase 2 backbone, Phase 3.1 gravity/domain/body control, Phase 3.2 magicule pools/cycle/sampling, and Phase 3.3 vertical stratification implemented; tails and Phase 4 land in [`docs/plans/world-core-v1.md`](../plans/world-core-v1.md))
+- **Status:** Canon v1.0 (rules locked 2027-01-01; Phase 2 backbone, Phase 3.1 gravity/domain/body control, Phase 3.2 magicule pools/cycle/sampling, Phase 3.3 vertical stratification, and Phase 3.4 physical tails implemented; Phase 4 lands in [`docs/plans/world-core-v1.md`](../plans/world-core-v1.md))
 - **Scope:** The world simulation after M3: ontology (free particles, bound magicules, bodies, tails, domain), locked physical laws, canonical tick order, content tables and constants, conservation/determinism invariants, extension model, and the compatibility contract with the language, editor, and renderer.
 - **Authority:** Where this spec and [`simulation-v0.md`](./simulation-v0.md) differ, **this spec wins** for simulation behavior. `simulation-v0.md` remains the historical M2/M2.1 record and still governs renderer pixel styling (§8 there) until amended.
 - **Related:** [`simulation-v0.md`](./simulation-v0.md) (M2/M2.1 prototype), [`language-v0.md`](./language-v0.md) (runtime, `WorldPort`, cost model), [`research-v0.md`](./research-v0.md) (editor), [`docs/plans/world-core-v1.md`](../plans/world-core-v1.md) (approved decisions and phases), [`docs/notes/developers-musing.md`](../notes/developers-musing.md) (raw design notes)
@@ -700,7 +700,11 @@ multiple biomes, MT values, and spell compositions.
   `(65.3403, 85.9454)` with velocity `(10.3246, 27.3647)`. Phase 3.3
   (stratification) leaves uniform equilibrium ambient pools stationary, so
   no cast or trajectory reference numbers changed (Temperate, Hell, Ice, and
-  Chaos Fireball numbers stand). Recorded in §12 and `simulation-v0.md` §11.
+  Chaos Fireball numbers stand). Phase 3.4 (tails) likewise leaves cast and
+  trajectory reference numbers unchanged: bodies shed the same per-tick mass
+  into physical tail parcels instead of disk deposits, so body motion and
+  Fireball trajectories are unchanged. Recorded in §12 and
+  `simulation-v0.md` §11.
 
 ------------------------------------------------------------------------
 
@@ -727,6 +731,44 @@ multiple biomes, MT values, and spell compositions.
 
 ## 12. Change log
 
+- **2027-01-01 — Phase 3.4 implementation (`909f3b6`):** physical tail
+  parcels and renderer flicker active (T-1–T-3). `bodyMotion` no longer
+  deposits shed mass into the body disk; a surviving body instead emits one
+  pure-element `TailParcel` per composition share at the trailing edge
+  (`position - velocity/|velocity| * radius`, center when speed `< 1e-9`)
+  with `mass = shed * composition[e] / sum(composition)`, `ttlMs =
+  elements[e].tail.ttlMs`, `temperatureK = body.temperatureK`, `ageMs = 0`,
+  horizontal velocity `body.velocity.x * (followFactor - backFactor)` and
+  zero vertical velocity; body composition loses the same per-element
+  amounts exactly (remaining mass `<= 1e-6` removes the body; radius is
+  recomputed after shedding). New `tailMotion` phase between `bodyMotion`
+  and `deposits`: pipeline slots are `ambient` → `diffusion` → `attraction`
+  → `stratification` → `binding` → `bodyMotion` → `tailMotion` → `deposits`
+  → `commit`. Every parcel (including those emitted this tick) ages, then
+  integrates `a = (0, G + tailVerticalAccel[e]) - tailDragPerSecond *
+  velocity` with semi-implicit Euler, clamps position inside the grid, and
+  clamps speed to `tailMaxSpeedCellsPerS`. After moving it deposits
+  `min(1, tailDepositPerSecond * dt)` of its mass into `free[element]` at
+  its cell and moves cell temperature toward `temperatureK` by
+  `1 - exp(-bodyHeatContactPerSecond * dt)`; when `ageMs >= ttlMs` or mass
+  `<= 1e-6` it deposits all remaining mass with heat contact and is
+  removed. Tail deposits add only free pools; `deposits` runs M-2 stability
+  afterward. `Simulation` exposes `tails` (alias of `tailParcels`) and
+  `tailFlickerCells`. Renderer: `RenderState` gains optional `tails`,
+  `tick`, `tailFlickerCells` (`RenderTail`: id/element/position/mass/
+  temperatureK); exported `tailFlickerOffset(parcelId, tick, flickerCells)`
+  uses `hash01` for a deterministic lateral offset within
+  `±tailFlickerCells`; parcels draw as element-colored, temperature-tinted
+  pixels before bodies, never mutating state; palette unchanged. Fire
+  parcels rise and stream back, Water falls and follows, Air drifts back and
+  rises, Earth drops; cast/trajectory reference numbers unchanged. Tests:
+  17 files / 191 tests; new `tails.test.ts` (5 tests: mixed emission shares/
+  ids/TTL/positions/velocities/deposit/conservation, Fire vs Water
+  trajectories to element TTL expiry, drag + vertical acceleration + speed
+  clamp, edge clamp without wrap, free-pool deposit + heat contact + expiry
+  conservation); renderer tests cover flicker bounds/determinism, drawing/
+  tint/purity, off-grid skip, and live-Simulation rendering purity; shedding
+  tests updated for parcels.
 - **2027-01-01 — Phase 3.3 implementation (`f8e5411`):** vertical
   stratification and buoyancy flux active (G-2, E-2) in a new
   `stratification` phase between attraction and binding; pipeline slots are

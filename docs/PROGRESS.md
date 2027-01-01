@@ -1,7 +1,7 @@
 # Arcane World — Progress Tracker
 
-Last updated: **2027-01-01** (after World Core v1 Phase 3.3 — vertical
-stratification and buoyancy flux).
+Last updated: **2027-01-01** (after World Core v1 Phase 3.4 — physical
+tail parcels and renderer flicker).
 
 This file is the quickest way to see where the project is, what was just
 done, and what comes next. Specifications stay in `docs/spec/`; plans in
@@ -18,7 +18,7 @@ and [`world-core-v1.md`](./plans/world-core-v1.md).
 | M2 — Pixel prototype | pixel mana simulation, Canvas 2D renderer, web test chamber | Done |
 | M2.1 — Visual refinement | magicules, black chamber, domain ring, tower/gather visuals, thermal ramp | Done |
 | **M3 — Research editor** | React Flow rune editor, editable source, inspector, spellbook, glyph kinds | **Done (current)** |
-| **World Core v1** | lock world simulation rules: canon spec, phase-pipeline sim, gravity/domain, magicule pools + cycle, stratification, tails | **In progress — Phases 0–2 done; Phase 3 slices 1–3 done; slice 4 (tails) next** |
+| **World Core v1** | lock world simulation rules: canon spec, phase-pipeline sim, gravity/domain, magicule pools + cycle, stratification, tails | **In progress — Phases 0–2 and Phase 3 complete (slices 1–4); Phase 4 next** |
 | M4 — Shapes | SVG spell board, planar-graph compiler → same IR | Planned (after World Core v1) |
 | M5 — Created Magic | style schemas, palette evaluation in renderer | Planned |
 | M6 — Arena | ArenaMap schema, LDtk converter, entities/statuses, MT casting | Planned |
@@ -29,7 +29,7 @@ and [`world-core-v1.md`](./plans/world-core-v1.md).
 - Monorepo: `@arcane/schema`, `@arcane/core`, `@arcane/sim`,
   `@arcane/renderer`, `@arcane/cli`, `apps/web`, `content/`, `docs/spec/`,
   `docs/plans/`, `docs/notes/`.
-- Tests: 16 Vitest files, 182 tests (schema, core, sim, renderer, cli,
+- Tests: 17 Vitest files, 191 tests (schema, core, sim, renderer, cli,
   web editor-logic).
 - Checks: `npm run typecheck`, `npm test`, `npm run build`.
 - Web app: Vite + React, Research editor + test chamber live at
@@ -48,7 +48,10 @@ and [`world-core-v1.md`](./plans/world-core-v1.md).
   17.55 MP / 13 MT for the same 10.4-mass body. Phase 3.3 changed no cast
   or trajectory reference numbers (uniform equilibrium ambient pools stay
   still; uniform Chaos develops an emergent vertical gradient without
-  affecting the Fireball resonance baseline).
+  affecting the Fireball resonance baseline). Phase 3.4 replaced legacy disk
+  shedding with physical tail parcels but left cast and trajectory reference
+  numbers unchanged (bodies lose the same per-tick mass; motion and Fireball
+  trajectories are unaffected).
 - World Core v1 canon is written: [`docs/spec/world-core-v1.md`](./spec/world-core-v1.md)
   (rule ledger W/C/M/G/D/B/T/E/X, canonical tick order, constants tables,
   invariants I1–I12). It supersedes `simulation-v0.md` for simulation
@@ -101,7 +104,31 @@ and [`world-core-v1.md`](./plans/world-core-v1.md).
   Equilibrium bound ambient (`w_bound = w_amb`) stays still; uniform Chaos
   develops an emergent vertical gradient (Air/Fire up, Earth down, Water
   neutral). `Simulation.ambientWeight` (E-1) exposed. No cast/trajectory
-  numbers changed. Still no tail parcels.
+  numbers changed.
+- World Core v1 Phase 3.4 landed (`909f3b6`): physical tail parcels and
+  renderer flicker are active (T-1–T-3), so the live pipeline is `ambient →
+  diffusion → attraction → stratification → binding → bodyMotion →
+  tailMotion → deposits → commit`. Surviving bodies emit one pure-element
+  `TailParcel` per composition share at the trailing edge (element `ttlMs`,
+  body temperature, `follow - back` horizontal stream velocity, zero vertical
+  velocity, `nextTailId` ids) and lose the same per-element mass exactly;
+  remaining mass `<= 1e-6` removes the body and radius is recomputed after
+  shedding. `tailMotion` ages parcels, integrates `a = (0, G +
+  tailVerticalAccel[e]) - tailDragPerSecond * velocity` with semi-implicit
+  Euler, clamps position inside the grid without wrapping, clamps speed to
+  `tailMaxSpeedCellsPerS`, deposits `min(1, tailDepositPerSecond * dt)` into
+  free pools with `bodyHeatContactPerSecond` heat contact, and deposits all
+  remaining mass with heat contact on `ageMs >= ttlMs` or mass `<= 1e-6`
+  (removing the parcel); parcels emitted this tick move/deposit same tick,
+  and `deposits` runs M-2 stability after. `Simulation` exposes `tails`
+  (alias of `tailParcels`) and `tailFlickerCells`. Renderer `RenderState`
+  gains optional `tails`, `tick`, `tailFlickerCells` (`RenderTail`), exports
+  `tailFlickerOffset(parcelId, tick, flickerCells)` (`hash01`-based,
+  deterministic, bounded by `±flickerCells`), and draws element-colored,
+  temperature-tinted tail pixels before bodies without mutating state;
+  palette unchanged. Fire tails rise and stream back, Water falls and
+  follows, Air drifts back and rises, Earth drops. No cast/trajectory
+  reference numbers changed. Legacy disk shedding removed.
 
 ### M3 delivered
 
@@ -228,15 +255,29 @@ Approved decisions:
 
 ## Next up
 
-1. **World Core v1** (current): Phases 0–2 and Phase 3 slices 1–3 are done.
+1. **World Core v1** (current): Phases 0–2 and Phase 3 (slices 1–4) are done.
    Next:
-   - Phase 3 slice 4: physical tail parcels in sim + renderer (T-1–T-3);
-   - Phase 4: invariant suite, CLI scenarios, HUD/docs, tag World Core
-     v1.0. Fire/thermal chemistry stays v1.1.
+   - Phase 4: invariant suite (I1–I12), CLI scenarios, HUD/docs, tag World
+     Core v1.0. Fire/thermal chemistry stays v1.1.
 2. **Then M4/M5/M6** on top of the locked world core (see
    `simulation-v0.md` §10.1 and `world-core-v1.md` §11 for deferred items).
 
 ## Session log
+
+- **2027-01-01 — World Core v1 Phase 3.4 (`909f3b6`):** `bodyMotion.ts`
+  sheds pure-element `TailParcel`s at the trailing edge instead of disk
+  deposits; new `tailMotion.ts` (T-2/T-3) wired between `bodyMotion` and
+  `deposits`; `Simulation` gains `tails`/`tailFlickerCells`; renderer
+  `style.ts` gains optional `tails`/`tick`/`tailFlickerCells`, `RenderTail`,
+  and exported `tailFlickerOffset`, drawing tinted flickering pixels before
+  bodies without mutating state; new `tails.test.ts` (5 tests: mixed
+  emission shares/ids/TTLs/velocities/deposit/conservation, Fire back+up vs
+  Water follow+fall through TTL expiry, drag+buoyancy+speed clamp, edge
+  clamp without wrap, free-pool deposit + heat contact + expiry); updated
+  simulation shed test and pools conservation/slot tests; renderer tests
+  for flicker bounds/determinism, drawing/tint/purity, off-grid skip, and
+  live-Simulation render purity. Cast/trajectory reference numbers
+  unchanged. 182 → 191 tests; typecheck/test/build green.
 
 - **2027-01-01 — World Core v1 Phase 3.3 (`f8e5411`):** `stratification.ts`
   (G-2, E-2) wired between attraction and binding; `Simulation.ambientWeight`

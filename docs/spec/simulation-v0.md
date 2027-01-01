@@ -523,6 +523,24 @@ these are absorbed by the approved **World Core v1** plan
 
 ## 11. Change log
 
+- **World Core v1 Phase 3.4 (2027-01-01):** physical tail parcels and
+  renderer flicker are active (T-1–T-3; see `world-core-v1.md` §4.5).
+  Surviving bodies emit pure-element `TailParcel`s at the trailing edge
+  (composition-proportional shares, element TTLs, body temperature,
+  `follow - back` horizontal stream velocity) instead of depositing shed
+  mass directly into the disk; the new `tailMotion` phase between
+  `bodyMotion` and `deposits` integrates gravity + `tailVerticalAccel[e]` +
+  drag with semi-implicit Euler, clamps position inside the grid and speed to
+  `tailMaxSpeedCellsPerS`, deposits `min(1, tailDepositPerSecond * dt)` into
+  free pools with heat contact, and deposits all remaining mass on expiry.
+  `Simulation` exposes `tails` and `tailFlickerCells`. Renderer accepts
+  optional `tails`/`tick`/`tailFlickerCells` on `RenderState`, exports
+  `tailFlickerOffset` (`hash01`-based deterministic lateral flicker within
+  `±tailFlickerCells`), and draws parcels as element-colored, temperature-
+  tinted pixels before bodies without mutating state. Fire tails rise and
+  stream back, Water tails fall and follow, Air drifts back and rises, Earth
+  drops; cast/trajectory reference numbers are unchanged. Renderer palette
+  unchanged.
 - **World Core v1 Phase 3.3 (2027-01-01):** vertical stratification and
   buoyancy flux are active (`stratification` between attraction and binding;
   see `world-core-v1.md` G-2/E-2). Bound pools drift vertically as a unit by

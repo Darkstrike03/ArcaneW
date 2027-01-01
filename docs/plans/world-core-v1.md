@@ -1,9 +1,9 @@
 # World Core v1 — Plan & Decisions
 
 - **Status:** Approved 2027-01-01; Phases 0–2 complete (M3 closed, canon spec
-  written, sim pipeline backbone landed); Phase 3 in progress (slices 1–3
-  done: gravity/domain/body control, magicule pools/cycle/sampling, and
-  vertical stratification); next is slice 4 (physical tails)
+  written, sim pipeline backbone landed); Phase 3 complete (slices 1–4 done:
+  gravity/domain/body control, magicule pools/cycle/sampling, vertical
+  stratification, and physical tails); next is Phase 4 (freeze & verify)
 - **Goal:** Perfect the core world simulation and lock its rules so every future
   rule is an addition on a stable backbone.
 - **Source notes:** [`docs/notes/developers-musing.md`](../notes/developers-musing.md)
@@ -144,7 +144,21 @@ language/editor untouched. Landed as `f8238c8`:
    no cast/trajectory numbers changed. Tests: `stratification.test.ts`
    (8 tests) + pools/magicule isolation; 16 files / 182 tests.
 4. Element-driven tails in sim + renderer (fire flickers up/against force,
-   water trails down/with force, deterministic).
+   water trails down/with force, deterministic). — **done (`909f3b6`)**:
+   `bodyMotion` emits pure-element `TailParcel`s at the trailing edge (shares,
+   ids, temperature, element `ttlMs`, horizontal `follow - back` velocity,
+   exact body mass loss) instead of legacy disk shedding; new `tailMotion`
+   phase between `bodyMotion` and `deposits` integrates gravity +
+   `tailVerticalAccel[e]` + drag, clamps position/speed, deposits
+   `min(1, tailDepositPerSecond * dt)` into free pools with heat contact,
+   and deposits all remaining mass on `ageMs >= ttlMs` / mass floor. Renderer
+   gains optional `RenderState` `tails`/`tick`/`tailFlickerCells`, `RenderTail`,
+   and exported `tailFlickerOffset` (`hash01` based, deterministic, no state
+   mutation); `Simulation` exposes `tails` and `tailFlickerCells`. Fire rises
+   and streams back, Water falls and follows, Air drifts back and rises,
+   Earth drops; cast/trajectory reference numbers unchanged. Tests:
+   `tails.test.ts` (5 tests) + updated shed/pool tests + renderer flicker/
+   purity tests; 17 files / 191 tests.
 5. Fire/thermal physics (ignition threshold, spread, Air as oxidizer, Earth
    ash, smoke/gas, cooling) — **deferred to v1.1**.
 
@@ -160,6 +174,6 @@ then tag "World Core v1.0" and resume M4/M5/M6 on top of it.
 | Phase 0 | Close M3 docs + commit + push + CI/Pages | Done (`f8b994a`) |
 | Phase 1 | Rules canon `docs/spec/world-core-v1.md` | Done (`0478ebb`) |
 | Phase 2 | `@arcane/sim` phase-pipeline backbone | Done (`f8238c8`) |
-| Phase 3 | Locked laws in slices (v1: gravity/domain, magicule pools + cycle, stratification, tails) | In progress — slices 1–3 done (`7f62f0f`, `da0e817`, `f8e5411`); slice 4 (tails) next |
+| Phase 3 | Locked laws in slices (v1: gravity/domain, magicule pools + cycle, stratification, tails) | Done — slices 1–4 (`7f62f0f`, `da0e817`, `f8e5411`, `909f3b6`) |
 | Phase 4 | Freeze & verify, docs, tag | Pending |
 | v1.1 | Fire/thermal chemistry | Deferred |
