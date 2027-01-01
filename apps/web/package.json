@@ -10,6 +10,10 @@
     "typecheck": "tsc --noEmit -p tsconfig.json"
   },
   "dependencies": {
+    "@arcane/core": "*",
+    "@arcane/renderer": "*",
+    "@arcane/schema": "*",
+    "@arcane/sim": "*",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },

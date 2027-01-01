@@ -15,7 +15,8 @@
     "test:watch": "vitest",
     "arcane": "tsx packages/cli/src/index.ts",
     "dev": "npm run dev -w @arcane/web",
-    "build": "npm run build -w @arcane/web"
+    "build": "npm run build -w @arcane/web",
+    "preview": "npm run preview -w @arcane/web"
   },
   "devDependencies": {
     "@types/node": "^24.0.0",

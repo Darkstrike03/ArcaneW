@@ -1,30 +1,32 @@
 import { useState } from 'react';
+import { TestChamber } from './chamber/TestChamber';
 
 type Mode = 'research' | 'arena';
 
-const panels: Record<Mode, { title: string; blurb: string; eta: string }> = {
-  research: {
-    title: 'Research',
-    blurb: 'Build spells from runes and shapes, then test them in the chamber.',
-    eta: 'Spell board and test chamber arrive with M2–M5.',
-  },
-  arena: {
-    title: 'Arena',
-    blurb: 'Cast your prepared spells against enemies. Every pixel is mana.',
-    eta: 'Arena gameplay arrives with M6.',
-  },
+const tabLabels: Record<Mode, string> = {
+  research: 'Research',
+  arena: 'Arena',
 };
+
+function ArenaPlaceholder() {
+  return (
+    <section className="card">
+      <h1>Arena</h1>
+      <p>Cast your prepared spells against enemies. Every pixel is mana.</p>
+      <p className="eta">Arena gameplay arrives with M6.</p>
+    </section>
+  );
+}
 
 export function App() {
   const [mode, setMode] = useState<Mode>('research');
-  const panel = panels[mode];
 
   return (
     <div className="shell">
       <header className="topbar">
         <span className="brand">Arcane World</span>
         <nav className="tabs" aria-label="Mode">
-          {(Object.keys(panels) as Mode[]).map((id) => (
+          {(Object.keys(tabLabels) as Mode[]).map((id) => (
             <button
               key={id}
               type="button"
@@ -32,18 +34,14 @@ export function App() {
               aria-pressed={id === mode}
               onClick={() => setMode(id)}
             >
-              {panels[id].title}
+              {tabLabels[id]}
             </button>
           ))}
         </nav>
       </header>
 
-      <main className="stage">
-        <section className="card">
-          <h1>{panel.title}</h1>
-          <p>{panel.blurb}</p>
-          <p className="eta">{panel.eta}</p>
-        </section>
+      <main className={mode === 'research' ? 'stage wide' : 'stage'}>
+        {mode === 'research' ? <TestChamber /> : <ArenaPlaceholder />}
       </main>
 
       <footer className="footer">

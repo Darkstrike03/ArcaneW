@@ -156,8 +156,9 @@ schema  ←  core  ←  cli
   or `sim`.
 - `@arcane/sim` depends only on `schema`. It never imports React or
   `core`.
-- `@arcane/renderer` depends on `schema` and read-only `sim` state types;
-  it never imports React.
+- `@arcane/renderer` depends on `schema` and consumes read-only
+  simulation state structurally (`@arcane/sim` is a dev dependency for
+  tests); it never imports React.
 - Only `apps/web` imports React and touches browser DOM/UI.
 - `@arcane/cli` wires `core` and `sim` (or the M1 mock world) for headless
   tests and developer runs.
