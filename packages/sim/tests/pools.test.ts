@@ -37,23 +37,17 @@ function makeEffect(overrides: Partial<ProjectileEffect> = {}): ProjectileEffect
   };
 }
 
-function chaoticContent(): Content {
-  const rawBiomes = JSON.parse(JSON.stringify(biomes)) as {
-    version: number;
-    biomes: Array<Record<string, unknown>>;
+function contentWithMagicule(overrides: Partial<Content['world']['magicule']>): Content {
+  const rawWorld = JSON.parse(JSON.stringify(world)) as {
+    magicule: Record<string, number>;
+    [key: string]: unknown;
   };
-  rawBiomes.biomes.push({
-    id: 'chaos',
-    name: 'Chaos',
-    density: 10,
-    chaotic: true,
-    mix: { Air: 25, Water: 25, Fire: 25, Earth: 25 },
-  });
+  rawWorld.magicule = { ...rawWorld.magicule, ...overrides };
   return parseContent({
     elements: JSON.parse(JSON.stringify(elements)),
-    biomes: rawBiomes,
+    biomes: JSON.parse(JSON.stringify(biomes)),
     runes: JSON.parse(JSON.stringify(runes)),
-    world: JSON.parse(JSON.stringify(world)),
+    world: rawWorld,
   });
 }
 
@@ -94,7 +88,15 @@ describe('Simulation phase pipeline', () => {
       'commit',
     ]);
     const sim = createSimulation(content, 'temperate', { width: 16, height: 8 });
-    expect(sim.activePhaseSlots).toEqual(['ambient', 'diffusion', 'bodyMotion', 'deposits', 'commit']);
+    expect(sim.activePhaseSlots).toEqual([
+      'ambient',
+      'diffusion',
+      'attraction',
+      'binding',
+      'bodyMotion',
+      'deposits',
+      'commit',
+    ]);
     const positions = sim.activePhaseSlots.map((slot) => PHASE_SLOTS.indexOf(slot));
     expect(positions).toEqual([...positions].sort((a, b) => a - b));
   });
@@ -118,7 +120,7 @@ describe('Simulation mana pools', () => {
   });
 
   it('initializes chaotic and unbindable ambients as free particles only', () => {
-    const chaos = createSimulation(chaoticContent(), 'chaos', { width: 16, height: 8 });
+    const chaos = createSimulation(content, 'chaos', { width: 16, height: 8 });
     for (const id of ELEMENT_IDS) {
       for (let i = 0; i < chaos.amounts[id].length; i += 1) {
         const total = chaos.amounts[id][i] ?? 0;
@@ -211,7 +213,8 @@ describe('Simulation mana pools', () => {
   });
 
   it('unbinds cells whose bound pool drops below the floor without changing totals', () => {
-    const sim = createSimulation(content, 'temperate', { width: 16, height: 8, physics: FROZEN_PHYSICS });
+    const quiet = contentWithMagicule({ bindRatePerSecond: 0, attractionDriftPerSecond: 0 });
+    const sim = createSimulation(quiet, 'temperate', { width: 16, height: 8, physics: FROZEN_PHYSICS });
     const idx = 4 * sim.width + 8;
     sim.amounts.Earth[idx] = 0.05;
     const totalsBefore = ELEMENT_IDS.map((id) => sim.amounts[id][idx] ?? 0);
@@ -233,7 +236,8 @@ describe('Simulation mana pools', () => {
       ...FROZEN_PHYSICS,
       elementDiffusionPerTick: { Air: 0, Water: 0, Fire: 0.05, Earth: 0 },
     };
-    const sim = createSimulation(content, 'temperate', { width: 24, height: 12, physics });
+    const quiet = contentWithMagicule({ bindRatePerSecond: 0, attractionDriftPerSecond: 0 });
+    const sim = createSimulation(quiet, 'temperate', { width: 24, height: 12, physics });
     const idx = 6 * sim.width + 12;
     for (const neighbor of [idx - 1, idx + 1, idx - sim.width, idx + sim.width]) {
       sim.amounts.Fire[neighbor] = 0;

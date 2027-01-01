@@ -22,7 +22,7 @@ describe('parseContent', () => {
   it('parses the shipped content files', () => {
     const content = parseContent(rawContent());
     expect(Object.keys(content.elements).sort()).toEqual(['Air', 'Earth', 'Fire', 'Water']);
-    expect(Object.keys(content.biomes).sort()).toEqual(['hell', 'ice', 'temperate']);
+    expect(Object.keys(content.biomes).sort()).toEqual(['chaos', 'hell', 'ice', 'temperate']);
     expect(Object.keys(content.runes)).toHaveLength(9);
     expect(content.biomes['hell']?.density).toBe(10);
     expect(content.elements.Fire.baseTemperatureK).toBe(700);
@@ -104,8 +104,14 @@ describe('parseContent', () => {
       verticalAccelCellsPerS2: -16,
       ttlMs: 1000,
     });
-    for (const biome of Object.values(content.biomes)) {
-      expect(biome.chaotic).toBe(false);
+    expect(content.biomes['chaos']?.chaotic).toBe(true);
+    expect(content.biomes['chaos']?.density).toBe(10);
+    const chaosMix = normalizedMix(content.biomes['chaos'] ?? content.biomes['temperate']!);
+    for (const id of ['Air', 'Water', 'Fire', 'Earth'] as const) {
+      expect(chaosMix[id]).toBeGreaterThan(0);
+    }
+    for (const biomeId of ['hell', 'temperate', 'ice']) {
+      expect(content.biomes[biomeId]?.chaotic).toBe(false);
     }
   });
 
@@ -123,6 +129,7 @@ describe('parseContent', () => {
     expect(ambientWeight('hell')).toBeCloseTo(0.8225, 10);
     expect(ambientWeight('temperate')).toBeCloseTo(0.975, 10);
     expect(ambientWeight('ice')).toBeCloseTo(1.125, 10);
+    expect(ambientWeight('chaos')).toBeCloseTo(1.0, 10);
   });
 
   it('rejects a biome missing an element', () => {

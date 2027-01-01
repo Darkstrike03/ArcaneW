@@ -25,6 +25,7 @@ export class SimWorld implements WorldPort {
     const r = Math.max(1, Math.round(radius));
     const cx = clamp(Math.round(this.castPoint.x), 0, sim.width - 1);
     const cy = clamp(Math.round(this.castPoint.y), 0, sim.height - 1);
+    const freeDrawWeight = sim.world.magicule.freeDrawWeight;
     const sums: Record<ElementId, number> = { Air: 0, Water: 0, Fire: 0, Earth: 0 };
     let count = 0;
     const r2 = r * r;
@@ -37,17 +38,17 @@ export class SimWorld implements WorldPort {
         if (x < 0 || x >= sim.width) continue;
         const idx = y * sim.width + x;
         for (const id of ELEMENT_IDS) {
-          sums[id] += sim.amounts[id][idx] ?? 0;
+          const total = sim.amounts[id][idx] ?? 0;
+          const free = sim.freeAmounts[id][idx] ?? 0;
+          const bound = Math.max(0, total - free);
+          sums[id] += bound + freeDrawWeight * free;
         }
         count += 1;
       }
     }
-    if (count === 0) {
-      return { density: sim.biome.density, mix: normalizedMix(sim.biome) };
-    }
     let total = 0;
     for (const id of ELEMENT_IDS) total += sums[id];
-    if (total <= 1e-9) {
+    if (count === 0 || total <= 1e-9) {
       return { density: sim.biome.density, mix: normalizedMix(sim.biome) };
     }
     const mix = { Air: 0, Water: 0, Fire: 0, Earth: 0 } as Record<ElementId, number>;

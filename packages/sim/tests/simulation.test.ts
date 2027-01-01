@@ -300,6 +300,33 @@ describe('SimWorld and runtime integration', () => {
     expect(sim.bodies).toHaveLength(1);
   });
 
+  it('re-baselines Fireball resonance in the chaotic biome (free mana samples at half weight)', () => {
+    const compiled = compileSpell(FIREBALL_SOURCE, { content });
+    if (!compiled.ok || !compiled.spell) throw new Error('fireball failed to compile');
+    const sim = createSimulation(content, 'chaos', { width: 40, height: 20 });
+    const world = new SimWorld(sim);
+    const sample = world.sampleAmbient(4);
+    expect(sample.density).toBeCloseTo(5, 5);
+    for (const id of ELEMENT_IDS) {
+      expect(sample.mix[id]).toBeCloseTo(0.25, 6);
+    }
+
+    const failed = runCast(compiled.spell, { content, biomeId: 'chaos', mp: 0, mt: 100, world });
+    expect(failed.ok).toBe(false);
+    expect(failed.error?.code).toBe('INSUFFICIENT_RESONANCE');
+    expect(failed.ticks).toBe(0);
+    expect(sim.bodies).toHaveLength(0);
+
+    const cast = runCast(compiled.spell, { content, biomeId: 'chaos', mp: 50, mt: 100, world });
+    expect(cast.ok).toBe(true);
+    expect(cast.ticks).toBe(13);
+    expect(cast.mpSpent).toBeCloseTo(17.55, 6);
+    expect(cast.mtSpent).toBe(13);
+    expect(sim.bodies).toHaveLength(1);
+    expect(sim.bodies[0]?.mass).toBeCloseTo(10.4, 6);
+        expect(sim.bodies[0]?.velocity).toEqual({ x: 12, y: 0 });
+  });
+
   it('depends on local ambient Fire: depleting it blocks resonance at mp 0', () => {
     const compiled = compileSpell(FIREBALL_SOURCE, { content });
     if (!compiled.ok || !compiled.spell) throw new Error('fireball failed to compile');

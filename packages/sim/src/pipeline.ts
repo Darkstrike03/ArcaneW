@@ -1,5 +1,7 @@
 import type { SimCore } from './state';
 import { runAmbient } from './phases/ambient';
+import { runAttraction } from './phases/attraction';
+import { runBinding } from './phases/binding';
 import { runBodyMotion } from './phases/bodyMotion';
 import { runCommit } from './phases/commit';
 import { runDeposits } from './phases/deposits';
@@ -31,6 +33,8 @@ export function createPipeline(): readonly PhaseEntry[] {
   return [
     { slot: 'ambient', run: runAmbient },
     { slot: 'diffusion', run: runDiffusion },
+    { slot: 'attraction', run: runAttraction },
+    { slot: 'binding', run: runBinding },
     { slot: 'bodyMotion', run: runBodyMotion },
     { slot: 'deposits', run: runDeposits },
     { slot: 'commit', run: runCommit },

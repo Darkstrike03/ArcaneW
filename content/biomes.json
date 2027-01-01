@@ -18,6 +18,13 @@
       "name": "Ice",
       "density": 10,
       "mix": { "Air": 20, "Water": 50, "Fire": 2, "Earth": 28 }
+    },
+    {
+      "id": "chaos",
+      "name": "Chaos",
+      "density": 10,
+      "chaotic": true,
+      "mix": { "Air": 25, "Water": 25, "Fire": 25, "Earth": 25 }
     }
   ]
 }
