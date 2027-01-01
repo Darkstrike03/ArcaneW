@@ -1,0 +1,27 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "lib": ["ES2022"],
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "noImplicitOverride": true,
+    "noFallthroughCasesInSwitch": true,
+    "verbatimModuleSyntax": true,
+    "isolatedModules": true,
+    "esModuleInterop": true,
+    "resolveJsonModule": true,
+    "skipLibCheck": true,
+    "forceConsistentCasingInFileNames": true,
+    "noEmit": true,
+    "types": [],
+    "paths": {
+      "@arcane/schema": ["./packages/schema/src/index.ts"],
+      "@arcane/core": ["./packages/core/src/index.ts"],
+      "@arcane/sim": ["./packages/sim/src/index.ts"],
+      "@arcane/renderer": ["./packages/renderer/src/index.ts"],
+      "@arcane/cli": ["./packages/cli/src/index.ts"]
+    }
+  }
+}
