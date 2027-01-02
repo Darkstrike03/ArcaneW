@@ -30,6 +30,8 @@ interface ChamberStats {
   timeSeconds: number;
   tick: number;
   bodies: number;
+  tails: number;
+  ambientWeight: number;
   reachCells: number;
   ambient: AmbientSample;
 }
@@ -56,6 +58,8 @@ function snapshot(sim: Simulation): ChamberStats {
     timeSeconds: sim.timeSeconds,
     tick: sim.tick,
     bodies: sim.bodies.length,
+    tails: sim.tailParcels.length,
+    ambientWeight: sim.ambientWeight,
     reachCells: Math.hypot(reachX, reachY),
     ambient: new SimWorld(sim).sampleAmbient(AMBIENT_RADIUS),
   };
@@ -408,8 +412,12 @@ export function TestChamber({ compiled, documentEpoch }: TestChamberProps) {
             <dd>{stats ? stats.tick : '—'}</dd>
             <dt>Bodies</dt>
             <dd>{stats ? stats.bodies : '—'}</dd>
+            <dt>Tails</dt>
+            <dd>{stats ? stats.tails : '—'}</dd>
             <dt>Density</dt>
             <dd>{stats ? stats.ambient.density.toFixed(2) : '—'}</dd>
+            <dt>Ambient weight</dt>
+            <dd>{stats ? stats.ambientWeight.toFixed(3) : '—'}</dd>
             <dt>Domain</dt>
             <dd>
               {domainCells === null

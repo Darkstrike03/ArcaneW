@@ -5,6 +5,13 @@ import { ELEMENT_IDS, ContentError } from '@arcane/schema';
 import type { CastResult, CompileResult, Diagnostic, SpellEffect } from '@arcane/schema';
 import { loadContent } from './content';
 import { MockWorld } from './mock-world';
+import {
+  DEFAULT_SCENARIO_MAX_TICKS,
+  DEFAULT_SCENARIO_MP,
+  DEFAULT_SCENARIO_MT,
+  runScenario,
+} from './scenario';
+import type { ScenarioResult } from './scenario';
 
 export interface CliIo {
   cwd: string;
@@ -17,6 +24,7 @@ const USAGE = `Arcane World — headless rune runner (v0)
 Usage:
   npm run arcane -- run <spell.arcane> [options]
   npm run arcane -- compile <spell.arcane> [options]
+  npm run arcane -- scenario <spell.arcane> [options]
   npm run arcane -- help
 
 Run options:
@@ -34,9 +42,23 @@ Compile options:
   --mt-capacity <n>     MT capacity gate on spell complexity (default: 100)
   --content <dir>       Content directory (default: content)
   --json                Print machine-readable JSON
+
+Scenario options:
+  --spell <name>        Spell to compile (default: first spell in the file)
+  --biome <id>          Biome for the live simulation (default: temperate)
+  --mp <n>              Starting MP (default: 50)
+  --mt <n>              Live domain MT for the simulation (default: 20; 0 = ballistic)
+  --max-ticks <n>       Tick limit before stopping a scenario (default: 1200)
+  --mt-capacity <n>     MT capacity gate on spell complexity (default: 100)
+  --content <dir>       Content directory (default: content)
+  --json                Print machine-readable JSON
+  --verbose             Print the execution trace
+
+Scenarios cast against the live @arcane/sim world with a 100 MT cast
+budget, then step until all bodies and tail parcels are gone.
 `;
 
-const VALUE_FLAGS = new Set(['spell', 'biome', 'mp', 'mt', 'mt-capacity', 'content']);
+const VALUE_FLAGS = new Set(['spell', 'biome', 'mp', 'mt', 'mt-capacity', 'max-ticks', 'content']);
 const BOOL_FLAGS = new Set(['json', 'verbose', 'help']);
 
 interface ParsedArgs {
@@ -107,6 +129,18 @@ function parseNonNegative(name: string, raw: string): { ok: true; value: number 
   return { ok: true, value };
 }
 
+function parseNonNegativeInteger(
+  name: string,
+  raw: string,
+): { ok: true; value: number } | { ok: false; error: string } {
+  const parsed = parseNonNegative(name, raw);
+  if (!parsed.ok) return parsed;
+  if (!Number.isInteger(parsed.value)) {
+    return { ok: false, error: `Option --${name} must be a non-negative integer (got "${raw}")` };
+  }
+  return parsed;
+}
+
 function formatNumber(value: number): string {
   return Number.isInteger(value) ? String(value) : String(Number(value.toFixed(4)));
 }
@@ -151,6 +185,30 @@ function formatCastSummary(result: CastResult): string[] {
   return lines;
 }
 
+function formatScenarioSummary(summary: ScenarioResult): string[] {
+  const scenario = summary.scenario;
+  if (!scenario) return [];
+  const lines: string[] = [];
+  lines.push(`Scenario in ${summary.biome}: ${summary.ok ? 'complete' : 'incomplete'}`);
+  lines.push(
+    `  live domain: MT ${formatNumber(scenario.domainMt)} (${formatNumber(scenario.domainRadius)} cells)`,
+  );
+  lines.push(`  simulation: ${scenario.ticks} ticks (${formatNumber(scenario.timeSeconds)}s)`);
+  for (const body of scenario.bodies) {
+    lines.push(
+      `  Body #${body.id} (${body.form}): ${body.removed ? 'removed' : 'alive'} at (${formatNumber(body.position.x)}, ${formatNumber(body.position.y)}), velocity (${formatNumber(body.velocity.x)}, ${formatNumber(body.velocity.y)}), mass ${formatNumber(body.mass)}, age ${formatNumber(body.ageMs)} ms`,
+    );
+  }
+  lines.push(`  Remaining: ${scenario.bodiesRemaining} bodies, ${scenario.tailsRemaining} tails`);
+  lines.push(
+    `  Grid totals: ${ELEMENT_IDS.map((id) => `${id} ${formatNumber(scenario.gridTotals[id] ?? 0)}`).join(', ')}`,
+  );
+  if (scenario.timedOut) {
+    lines.push('  Stopped at --max-ticks before bodies and tails cleared');
+  }
+  return lines;
+}
+
 function loadSpellSource(cwd: string, file: string): { ok: true; source: string } | { ok: false; error: string } {
   const path = resolve(cwd, file);
   try {
@@ -175,14 +233,27 @@ export function runCli(argv: string[], io: CliIo): number {
     return command === undefined && !helpRequested ? 1 : 0;
   }
 
-  if (command !== 'run' && command !== 'compile') {
-    io.stderr(`Unknown command "${command}". Use "run" or "compile".\n`);
+  if (command !== 'run' && command !== 'compile' && command !== 'scenario') {
+    io.stderr(`Unknown command "${command}". Use "run", "compile", or "scenario".\n`);
     return 1;
   }
 
   const allowed = command === 'run'
     ? new Set(['spell', 'biome', 'mp', 'mt', 'mt-capacity', 'content', 'json', 'verbose', 'help'])
-    : new Set(['spell', 'mt-capacity', 'content', 'json', 'help']);
+    : command === 'scenario'
+      ? new Set([
+          'spell',
+          'biome',
+          'mp',
+          'mt',
+          'max-ticks',
+          'mt-capacity',
+          'content',
+          'json',
+          'verbose',
+          'help',
+        ])
+      : new Set(['spell', 'mt-capacity', 'content', 'json', 'help']);
   for (const flag of parsed.flags.keys()) {
     if (!allowed.has(flag)) {
       io.stderr(`Option --${flag} is not valid for the "${command}" command\n`);
@@ -236,7 +307,7 @@ export function runCli(argv: string[], io: CliIo): number {
       return 1;
     }
     mtCapacity = cap.value;
-  } else if (command === 'run') {
+  } else if (command === 'run' || command === 'scenario') {
     mtCapacity = 100;
   }
 
@@ -270,17 +341,52 @@ export function runCli(argv: string[], io: CliIo): number {
   const biomeFlag = parsed.flags.get('biome');
   const biomeId = typeof biomeFlag === 'string' ? biomeFlag : 'temperate';
 
+  const defaultMp = command === 'scenario' ? DEFAULT_SCENARIO_MP : 50;
   const mpFlag = parsed.flags.get('mp');
-  const parsedMp = mpFlag === undefined ? ({ ok: true, value: 50 } as const) : parseNonNegative('mp', String(mpFlag));
+  const parsedMp = mpFlag === undefined ? ({ ok: true, value: defaultMp } as const) : parseNonNegative('mp', String(mpFlag));
   if (!parsedMp.ok) {
     io.stderr(`${parsedMp.error}\n`);
     return 1;
   }
+  const defaultMt = command === 'scenario' ? DEFAULT_SCENARIO_MT : 100;
   const mtFlag = parsed.flags.get('mt');
-  const parsedMt = mtFlag === undefined ? ({ ok: true, value: 100 } as const) : parseNonNegative('mt', String(mtFlag));
+  const parsedMt = mtFlag === undefined ? ({ ok: true, value: defaultMt } as const) : parseNonNegative('mt', String(mtFlag));
   if (!parsedMt.ok) {
     io.stderr(`${parsedMt.error}\n`);
     return 1;
+  }
+
+  if (command === 'scenario') {
+    let maxTicks = DEFAULT_SCENARIO_MAX_TICKS;
+    const maxTicksFlag = parsed.flags.get('max-ticks');
+    if (maxTicksFlag !== undefined) {
+      const parsedMaxTicks = parseNonNegativeInteger('max-ticks', String(maxTicksFlag));
+      if (!parsedMaxTicks.ok) {
+        io.stderr(`${parsedMaxTicks.error}\n`);
+        return 1;
+      }
+      maxTicks = parsedMaxTicks.value;
+    }
+    const summary = runScenario(ir, {
+      content,
+      biomeId,
+      mp: parsedMp.value,
+      mt: parsedMt.value,
+      maxTicks,
+    });
+    if (json) {
+      io.stdout(`${JSON.stringify(summary, null, 2)}\n`);
+    } else {
+      io.stdout(`Compiled ${ir.name}: complexity ${formatNumber(ir.complexity)}, cast MT cost ${ir.castMtCost}\n`);
+      if (verbose) {
+        io.stdout('Trace:\n');
+        io.stdout(`${formatTrace(summary.cast.trace).join('\n')}\n`);
+      }
+      io.stdout(`${formatCastSummary(summary.cast).join('\n')}\n`);
+      const scenarioLines = formatScenarioSummary(summary);
+      if (scenarioLines.length > 0) io.stdout(`${scenarioLines.join('\n')}\n`);
+    }
+    return summary.ok ? 0 : 1;
   }
 
   const biome = content.biomes[biomeId];

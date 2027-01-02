@@ -131,6 +131,127 @@ describe('arcane CLI — run', () => {
   });
 });
 
+describe('arcane CLI — scenario', () => {
+  it('runs the reference Fireball scenario with the chamber default MT 20 and prints JSON', () => {
+    const { code, json, stderr } = cliJson('scenario', 'content/spells/fireball.arcane', '--json');
+    expect(code).toBe(0);
+    expect(stderr).toBe('');
+    expect(json.ok).toBe(true);
+    expect(json.spell).toBe('Fireball');
+    expect(json.biome).toBe('temperate');
+    const cast = json.cast as Record<string, unknown>;
+    expect(cast.ok).toBe(true);
+    expect(cast.mpSpent).toBe(15.6);
+    expect(cast.mtSpent).toBe(13);
+    expect(cast.ticks).toBe(13);
+    const scenario = json.scenario as Record<string, unknown>;
+    expect(scenario.width).toBe(160);
+    expect(scenario.height).toBe(90);
+    expect(scenario.dt).toBe(0.1);
+    expect(scenario.domainMt).toBe(20);
+    expect(scenario.domainRadius).toBe(40);
+    expect(scenario.ticks).toBe(51);
+    expect(scenario.timeSeconds).toBeCloseTo(5.1, 6);
+    expect(scenario.timedOut).toBe(false);
+    expect(scenario.bodiesRemaining).toBe(0);
+    expect(scenario.tailsRemaining).toBe(0);
+    expect(scenario.finite).toBe(true);
+    const bodies = scenario.bodies as Record<string, unknown>[];
+    expect(bodies).toHaveLength(1);
+    const body = bodies[0]!;
+    expect(body.id).toBe(1);
+    expect(body.form).toBe('projectile');
+    expect(body.removed).toBe(true);
+    expect(body.mass).toBe(0);
+    expect(body.ageMs).toBe(3000);
+    expect((body.position as { x: number; y: number }).x).toBeCloseTo(68, 3);
+    expect((body.position as { x: number; y: number }).y).toBeCloseTo(45, 3);
+    expect((body.velocity as { x: number; y: number }).x).toBeCloseTo(12, 6);
+    expect((body.velocity as { x: number; y: number }).y).toBeCloseTo(0, 6);
+    const totals = scenario.gridTotals as Record<string, number>;
+    for (const value of Object.values(totals)) expect(Number.isFinite(value)).toBe(true);
+    expect(totals.Fire).toBeGreaterThan(28800);
+  });
+
+  it('is ballistic with --mt 0', () => {
+    const { code, json } = cliJson('scenario', 'content/spells/fireball.arcane', '--mt', '0', '--json');
+    expect(code).toBe(0);
+    const scenario = json.scenario as Record<string, unknown>;
+    expect(scenario.domainMt).toBe(0);
+    expect(scenario.domainRadius).toBe(0);
+    expect(scenario.ticks).toBe(51);
+    const body = (scenario.bodies as Record<string, unknown>[])[0]!;
+    expect(body.removed).toBe(true);
+    expect((body.position as { x: number; y: number }).x).toBeCloseTo(65.3403, 3);
+    expect((body.position as { x: number; y: number }).y).toBeCloseTo(85.9454, 3);
+    expect((body.velocity as { x: number; y: number }).x).toBeCloseTo(10.3246, 3);
+    expect((body.velocity as { x: number; y: number }).y).toBeCloseTo(27.3647, 3);
+  });
+
+  it('prints a human scenario summary by default', () => {
+    const { code, stdout } = cli('scenario', 'content/spells/fireball.arcane');
+    expect(code).toBe(0);
+    expect(stdout).toContain('Compiled Fireball: complexity 26, cast MT cost 13');
+    expect(stdout).toContain('Cast in temperate: success');
+    expect(stdout).toContain('time: 1.3s (13 ticks)');
+    expect(stdout).toContain('Scenario in temperate: complete');
+    expect(stdout).toContain('live domain: MT 20 (40 cells)');
+    expect(stdout).toContain('simulation: 51 ticks (5.1s)');
+    expect(stdout).toContain('Body #1 (projectile): removed at (68, 45), velocity (12, 0)');
+    expect(stdout).toContain('Remaining: 0 bodies, 0 tails');
+    expect(stdout).toContain('Grid totals:');
+  });
+
+  it('is deterministic across repeated runs', () => {
+    const first = cliJson('scenario', 'content/spells/fireball.arcane', '--json');
+    const second = cliJson('scenario', 'content/spells/fireball.arcane', '--json');
+    expect(first.json).toEqual(second.json);
+  });
+
+  it('stops at --max-ticks while bodies and tails are still live', () => {
+    const { code, json } = cliJson(
+      'scenario', 'content/spells/fireball.arcane', '--max-ticks', '20', '--json',
+    );
+    expect(code).toBe(1);
+    expect(json.ok).toBe(false);
+    const scenario = json.scenario as Record<string, unknown>;
+    expect(scenario.ticks).toBe(20);
+    expect(scenario.timedOut).toBe(true);
+    expect(scenario.bodiesRemaining).toBe(1);
+    expect(scenario.tailsRemaining).toBeGreaterThan(0);
+    const body = (scenario.bodies as Record<string, unknown>[])[0]!;
+    expect(body.removed).toBe(false);
+    expect(Number(body.mass)).toBeGreaterThan(0);
+    const human = cli('scenario', 'content/spells/fireball.arcane', '--max-ticks', '20');
+    expect(human.code).toBe(1);
+    expect(human.stdout).toContain('Scenario in temperate: incomplete');
+    expect(human.stdout).toContain('Stopped at --max-ticks');
+  });
+
+  it('reports cast failures and unknown biomes without simulating', () => {
+    const noMp = cliJson('scenario', 'content/spells/fireball.arcane', '--biome', 'chaos', '--mp', '0', '--json');
+    expect(noMp.code).toBe(1);
+    expect(noMp.json.ok).toBe(false);
+    expect(noMp.json.scenario).toBeNull();
+    expect((noMp.json.cast as Record<string, unknown>).error).toMatchObject({
+      code: 'INSUFFICIENT_RESONANCE',
+    });
+    const unknown = cliJson('scenario', 'content/spells/fireball.arcane', '--biome', 'moon', '--json');
+    expect(unknown.code).toBe(1);
+    expect(unknown.json.scenario).toBeNull();
+    expect((unknown.json.cast as Record<string, unknown>).error).toMatchObject({ code: 'UNKNOWN_BIOME' });
+  });
+
+  it('validates scenario options', () => {
+    expect(cli('scenario', 'content/spells/fireball.arcane', '--max-ticks', '1.5').stderr).toContain(
+      '--max-ticks',
+    );
+    expect(cli('scenario', 'content/spells/fireball.arcane', '--mt', 'abc').stderr).toContain('--mt');
+    expect(cli('scenario', 'content/spells/fireball.arcane', '--max-ticks', '10', '--mt-capacity', '20').code).toBe(1);
+    expect(cli('help').stdout).toContain('scenario <spell.arcane>');
+  });
+});
+
 describe('arcane CLI — compile', () => {
   it('prints the IR as JSON', () => {
     const { code, json, stderr } = cliJson('compile', 'content/spells/fireball.arcane', '--json');
