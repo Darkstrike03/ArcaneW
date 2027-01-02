@@ -369,19 +369,21 @@ in `content/runes.json`. Adding an element or biome is data-only.
 ```
 npm run arcane -- run <spell.arcane> [options]
 npm run arcane -- compile <spell.arcane> [options]
+npm run arcane -- scenario <spell.arcane> [options]
 npm run arcane -- help
 ```
 
 | Option | Applies to | Default | Description |
 |---|---|---|---|
-| `--spell <name>` | run, compile | first spell | Spell to compile |
-| `--biome <id>` | run | `temperate` | Biome for the mock world |
-| `--mp <n>` | run | `50` | Starting MP (≥ 0) |
-| `--mt <n>` | run | `100` | Available MT (≥ 0) |
-| `--mt-capacity <n>` | run, compile | `100` for run; none for compile | Compile-time MT capacity gate |
-| `--content <dir>` | run, compile | `content` (relative to cwd) | Content directory |
-| `--json` | run, compile | off | Print machine-readable JSON |
-| `--verbose` | run | off | Print the execution trace (ignored with `--json`; the JSON result already includes `trace`) |
+| `--spell <name>` | run, compile, scenario | first spell | Spell to compile |
+| `--biome <id>` | run, scenario | `temperate` | Biome for the mock world (run) or live simulation (scenario) |
+| `--mp <n>` | run, scenario | `50` | Starting MP (≥ 0) |
+| `--mt <n>` | run, scenario | `100` for run, `20` for scenario | Available MT for casting (run) or live domain MT for the simulation (scenario; `0` = ballistic; ≥ 0) |
+| `--max-ticks <n>` | scenario | `1200` | Tick limit before stopping a scenario (non-negative integer) |
+| `--mt-capacity <n>` | run, compile, scenario | `100` for run/scenario; none for compile | Compile-time MT capacity gate |
+| `--content <dir>` | run, compile, scenario | `content` (relative to cwd) | Content directory |
+| `--json` | run, compile, scenario | off | Print machine-readable JSON |
+| `--verbose` | run, scenario | off | Print the execution trace (ignored with `--json`; the JSON result already includes `trace`) |
 
 Exit codes: `0` success, `1` any failure (usage, content, compile, or
 runtime).
@@ -389,8 +391,19 @@ runtime).
 - `run --json` prints the `CastResult` as JSON.
 - Compile failure with `--json` prints `{ "ok": false, "phase": "compile", "diagnostics": [...] }`.
 - `compile --json` prints `{ "ok": true, "spell": <SpellIR>, "diagnostics": [] }`.
+- `scenario --json` casts against the live `@arcane/sim` world with a
+  fixed 100 MT cast budget, defers effects to `result.durationSeconds`, and
+  prints `{ "ok", "spell", "biome", "cast": <CastResult>, "scenario": <ScenarioReport | null> }`.
+  `ScenarioReport` includes grid size/dt, live `domainMt`/`domainRadius`,
+  simulation ticks/time, `timedOut`, remaining body/tail counts, body
+  snapshots (id, form, final position/velocity, mass, age, removal flag),
+  per-element grid totals, and a `finite` check. Cast failure yields
+  `scenario: null` and exit 1; reaching `--max-ticks` with live bodies or
+  tails yields `timedOut: true`, `ok: false`, and exit 1.
 - Human output prints compile summary, optional trace, and a cast summary
-  with remaining/spent MP and MT and each emitted effect.
+  with remaining/spent MP and MT and each emitted effect; `scenario` also
+  prints the live domain, simulation ticks, body outcomes, remaining
+  bodies/tails, and grid totals.
 
 ------------------------------------------------------------------------
 

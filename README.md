@@ -15,13 +15,14 @@ A 2D side-view pixel game built around a **programmable magic language**. Every 
 
 ## Status
 
-Early development. Milestones M0–M3 are implemented:
+Milestones M0–M3 and **World Core v1** are implemented:
 
 - **M0–M1:** rune language v0 — parser, macros, `SpellIR`, validator, deterministic runtime, cost model, CLI (`@arcane/schema`, `@arcane/core`, `@arcane/cli`).
 - **M2–M2.1:** pixel mana simulation (`@arcane/sim`), pure Canvas 2D renderer (`@arcane/renderer`), and the Research test chamber with magicule visibility, caster domain ring, arcane tower, gather animation, and thermal-ramp Fireball.
-- **M3 (current):** Research editor — React Flow rune pipeline, kind-grouped rune palette with automatic pipeline ordering, rune inspector with parameter editing and per-stage diagnostics, generated `.arcane` preview, editable source mode that expands back into the graph, and a local-storage spellbook seeded with the reference Fireball. The test chamber casts whatever the editor compiles and shows the runtime result and execution trace.
+- **M3:** Research editor — React Flow rune pipeline, kind-grouped rune palette with automatic pipeline ordering, rune inspector with parameter editing and per-stage diagnostics, generated `.arcane` preview, editable source mode that expands back into the graph, and a local-storage spellbook seeded with the reference Fireball. The test chamber casts whatever the editor compiles and shows the runtime result and execution trace.
+- **World Core v1.0 (frozen, tag `world-core-v1.0`):** locked simulation laws implemented in `@arcane/sim` — gravity/domain control, free/bound magicule pools with attraction-cycle binding, vertical stratification, physical element-driven tails, phase pipeline, invariant suite I1–I12, headless CLI `scenario` runs, and live chamber HUD. See [`docs/spec/world-core-v1.md`](./docs/spec/world-core-v1.md) and [`docs/plans/world-core-v1.md`](./docs/plans/world-core-v1.md). Fire/thermal chemistry is deferred to v1.1.
 
-**Next:** World Core v1 — lock the world simulation rules before M4 (Shapes). The canon spec is written in [`docs/spec/world-core-v1.md`](./docs/spec/world-core-v1.md) (ontology, locked laws, rule ledger, canonical tick order, constants tables, invariants I1–I12), and Phases 0–2 are complete (`f8238c8`: `content/world.json` + element/biome tables, phase-pipeline sim backbone, free/bound pools with stability) and Phase 3 is underway: slice 1 (`7f62f0f`) added gravity, drag, domain control, and a re-baselined Fireball trajectory; slice 2 (`da0e817`) added magicule binding, the attraction cycle, bound-weighted `DRAW` sampling, and the shipped chaotic biome Chaos; slice 3 (`f8e5411`) added vertical stratification and buoyancy flux; slice 4 (`909f3b6`) added physical element-driven tail parcels and deterministic renderer flicker. Phase 3 is complete; Phase 4 (invariant suite, CLI scenarios, HUD/docs, v1.0 tag) is next, with fire/thermal chemistry deferred to v1.1. See [`docs/plans/world-core-v1.md`](./docs/plans/world-core-v1.md) and [`docs/spec/simulation-v0.md`](./docs/spec/simulation-v0.md) §10.1.
+**Next:** M4 Shapes (SVG spell board, planar-graph compiler → same IR), then M5 Created Magic (style schemas, palette evaluation in renderer). M6 Arena follows. See [`docs/spec/simulation-v0.md`](./docs/spec/simulation-v0.md) §10.1 and [`docs/PROGRESS.md`](./docs/PROGRESS.md).
 
 ## Repository layout
 
@@ -45,6 +46,7 @@ npm install
 npm run typecheck
 npm test
 npm run arcane -- run content/spells/fireball.arcane --biome ice --mp 50
+npm run arcane -- scenario content/spells/fireball.arcane --json
 npm run dev      # web app dev server
 npm run build    # production build of apps/web
 npm run preview  # serve the production build at http://localhost:4173/ArcaneW/

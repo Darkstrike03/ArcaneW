@@ -1,6 +1,6 @@
 # Arcane World — World Core v1 Specification
 
-- **Status:** Canon v1.0 (rules locked 2027-01-01; Phase 2 backbone, Phase 3.1 gravity/domain/body control, Phase 3.2 magicule pools/cycle/sampling, Phase 3.3 vertical stratification, and Phase 3.4 physical tails implemented; Phase 4 lands in [`docs/plans/world-core-v1.md`](../plans/world-core-v1.md))
+- **Status:** Canon v1.0 — World Core v1.0 complete and frozen 2027-01-02 (rules locked 2027-01-01; Phase 2 backbone, Phase 3.1 gravity/domain/body control, Phase 3.2 magicule pools/cycle/sampling, Phase 3.3 vertical stratification, Phase 3.4 physical tails, and Phase 4 freeze & verify with invariant suite, CLI scenarios, and HUD implemented; tag `world-core-v1.0`; see [`docs/plans/world-core-v1.md`](../plans/world-core-v1.md))
 - **Scope:** The world simulation after M3: ontology (free particles, bound magicules, bodies, tails, domain), locked physical laws, canonical tick order, content tables and constants, conservation/determinism invariants, extension model, and the compatibility contract with the language, editor, and renderer.
 - **Authority:** Where this spec and [`simulation-v0.md`](./simulation-v0.md) differ, **this spec wins** for simulation behavior. `simulation-v0.md` remains the historical M2/M2.1 record and still governs renderer pixel styling (§8 there) until amended.
 - **Related:** [`simulation-v0.md`](./simulation-v0.md) (M2/M2.1 prototype), [`language-v0.md`](./language-v0.md) (runtime, `WorldPort`, cost model), [`research-v0.md`](./research-v0.md) (editor), [`docs/plans/world-core-v1.md`](../plans/world-core-v1.md) (approved decisions and phases), [`docs/notes/developers-musing.md`](../notes/developers-musing.md) (raw design notes)
@@ -580,7 +580,10 @@ Phase notes:
 
 Every phase lands with tests for the invariants it affects (node Vitest, sim
 and CLI scenario suites). Each invariant is asserted over many ticks at
-multiple biomes, MT values, and spell compositions.
+multiple biomes, MT values, and spell compositions. The Phase 4 freeze
+enforces I1–I12 in `packages/sim/tests/invariants.test.ts` and exercises the
+end-to-end live simulation through the CLI `scenario` command in
+`packages/cli/tests/cli.test.ts`.
 
 - **I1 — Conservation.** With ambient relaxation disabled,
   `sum(grid total[e]) + sum(body mass_e) + sum(parcel mass_e)` is constant for
@@ -684,6 +687,18 @@ multiple biomes, MT values, and spell compositions.
      (deterministic flicker).
   5. **v1.1 (deferred):** fire/thermal chemistry in the reserved `reaction`
      slot.
+- **Phase 4 (freeze & verify):** I1–I12 asserted in
+  `packages/sim/tests/invariants.test.ts` across biomes, MT values, and
+  compositions; CLI `scenario` runs a compiled spell through the live
+  `@arcane/sim` world (100 MT cast budget; `--mt` is live domain MT,
+  default 20, `--mt` 0 is ballistic; steps until bodies and tail parcels
+  clear or `--max-ticks`, default 1200) and reports bodies, tail count,
+  grid totals, and finiteness in JSON/human form. TestChamber HUD adds live
+  `Tails` and `Ambient weight` rows. Reference scenario: Fireball in
+  Temperate completes in 51 ticks (5.1 s: 13 cast + 30 body flight + tail
+  cleanup), body removed at `(68, 45)` velocity `(12, 0)` with `--mt 20`
+  and at `(65.3403, 85.9454)` velocity `(10.3246, 27.3647)` with
+  `--mt 0`, leaving 0 bodies and 0 tails.
 - **Reference numbers:** Fireball (Temperate) cast numbers remain 15.6 MP /
   13 MT, 13 ticks, 10.4-mass 900 K body at velocity (12, 0), radius ≈ 3.639
   cells: shipped non-chaotic biomes reset all-bound, so M-6 samples them at
@@ -731,6 +746,27 @@ multiple biomes, MT values, and spell compositions.
 
 ## 12. Change log
 
+- **2027-01-02 — Phase 4 freeze & verify (`b2b1af8`):** World Core v1.0
+  complete and tagged `world-core-v1.0`. New
+  `packages/sim/tests/invariants.test.ts` asserts I1–I12 across biomes, MT
+  values, and compositions: conservation through transport/shedding/tail/
+  deposit cycles; gravity on every body plus free Earth sinking/free Air
+  rising; bound/free stratification, thermal lift, and Fire/Water tail
+  orientation; domain control inside/outside, zero-speed, MT 0, and tails;
+  bound binding floor and missing-element suppression; biome resets
+  (all-bound vs Chaos free-only, no binding); attraction-cycle drift, bound
+  immobility, and recombination; bound-weighted pure sampling + fallback;
+  array-exact repeatability plus no RNG/wall-clock source scan; tail mass
+  accounting, stream signs, TTL/speed clamps; canonical phase slots; and
+  compatibility contracts (`WorldPort`, `SimBody` keys, `amounts = free +
+  bound`, reference Fireball cast). New CLI `scenario` command
+  (`packages/cli/src/scenario.ts`, adding `@arcane/sim` to the CLI) casts
+  with a 100 MT budget, defers effects to cast completion, steps until
+  bodies and tails clear (`--max-ticks`, default 1200), and prints JSON or
+  human summaries (body snapshots incl. removal, remaining counts, grid
+  totals, finiteness, timeout). TestChamber HUD adds `Tails` and `Ambient
+  weight` rows; `simulation-v0.md` §10/§11 and `language-v0.md` §10 updated.
+  Tests: 17 files / 191 → 18 files / 210; typecheck/test/build green.
 - **2027-01-01 — Phase 3.4 implementation (`909f3b6`):** physical tail
   parcels and renderer flicker active (T-1–T-3). `bodyMotion` no longer
   deposits shed mass into the body disk; a surviving body instead emits one

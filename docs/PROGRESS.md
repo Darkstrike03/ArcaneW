@@ -1,7 +1,7 @@
 # Arcane World — Progress Tracker
 
-Last updated: **2027-01-01** (after World Core v1 Phase 3.4 — physical
-tail parcels and renderer flicker).
+Last updated: **2027-01-02** (after World Core v1 Phase 4 — freeze & verify;
+World Core v1.0 tagged).
 
 This file is the quickest way to see where the project is, what was just
 done, and what comes next. Specifications stay in `docs/spec/`; plans in
@@ -17,10 +17,11 @@ and [`world-core-v1.md`](./plans/world-core-v1.md).
 | M1 — Headless language | parser, macros, IR, validator, runtime, costs, CLI, tests | Done |
 | M2 — Pixel prototype | pixel mana simulation, Canvas 2D renderer, web test chamber | Done |
 | M2.1 — Visual refinement | magicules, black chamber, domain ring, tower/gather visuals, thermal ramp | Done |
-| **M3 — Research editor** | React Flow rune editor, editable source, inspector, spellbook, glyph kinds | **Done (current)** |
-| **World Core v1** | lock world simulation rules: canon spec, phase-pipeline sim, gravity/domain, magicule pools + cycle, stratification, tails | **In progress — Phases 0–2 and Phase 3 complete (slices 1–4); Phase 4 next** |
-| M4 — Shapes | SVG spell board, planar-graph compiler → same IR | Planned (after World Core v1) |
-| M5 — Created Magic | style schemas, palette evaluation in renderer | Planned |
+| M3 — Research editor | React Flow rune editor, editable source, inspector, spellbook, glyph kinds | Done |
+| **World Core v1** | lock world simulation rules: canon spec, phase-pipeline sim, gravity/domain, magicule pools + cycle, stratification, tails | **Done (current) — v1.0 tagged `world-core-v1.0`; Phase 4 `b2b1af8`** |
+| **M4 — Shapes** | SVG spell board, planar-graph compiler → same IR | **Next** |
+| **M5 — Created Magic** | style schemas, palette evaluation in renderer | Planned (after M4) |
+| M6 — Arena | ArenaMap schema, LDtk converter, entities/statuses, MT casting | Planned |
 | M6 — Arena | ArenaMap schema, LDtk converter, entities/statuses, MT casting | Planned |
 | M7 — Content & sharing | export/import, share codes, PWA | Planned |
 
@@ -29,8 +30,8 @@ and [`world-core-v1.md`](./plans/world-core-v1.md).
 - Monorepo: `@arcane/schema`, `@arcane/core`, `@arcane/sim`,
   `@arcane/renderer`, `@arcane/cli`, `apps/web`, `content/`, `docs/spec/`,
   `docs/plans/`, `docs/notes/`.
-- Tests: 17 Vitest files, 191 tests (schema, core, sim, renderer, cli,
-  web editor-logic).
+- Tests: 18 Vitest files, 210 tests (schema, core, sim + invariants,
+  renderer, cli + scenarios, web editor-logic).
 - Checks: `npm run typecheck`, `npm test`, `npm run build`.
 - Web app: Vite + React, Research editor + test chamber live at
   https://darkstrike03.github.io/ArcaneW/ (GitHub Pages from `main`).
@@ -129,6 +130,23 @@ and [`world-core-v1.md`](./plans/world-core-v1.md).
   palette unchanged. Fire tails rise and stream back, Water falls and
   follows, Air drifts back and rises, Earth drops. No cast/trajectory
   reference numbers changed. Legacy disk shedding removed.
+- World Core v1 Phase 4 landed (`b2b1af8`, tag `world-core-v1.0`): freeze &
+  verify complete. `packages/sim/tests/invariants.test.ts` asserts I1–I12
+  across biomes, MT values, and compositions (conservation, gravity,
+  stratification/thermal/tail orientation, domain control, binding floor,
+  biome resets + Chaos free-only/no binding, attraction cycle/recombination,
+  bound-weighted pure sampling, determinism + no-RNG/clock source scan, tail
+  accounting/clamps, phase slots, compatibility + Fireball reference cast).
+  CLI gains `scenario` (`packages/cli/src/scenario.ts`; `@arcane/sim` added
+  to CLI deps): casts with a 100 MT budget, defers effects to cast
+  completion, steps until bodies and tails clear (`--max-ticks`, default
+  1200), and reports body snapshots, remaining counts, grid totals,
+  finiteness, and timeouts in JSON/human form. Reference Fireball scenario
+  completes in 51 ticks (5.1 s) with 0 bodies/0 tails: `--mt 20` body
+  removed at `(68, 45)` velocity `(12, 0)`, `--mt 0` ballistic at
+  `(65.3403, 85.9454)` velocity `(10.3246, 27.3647)`. TestChamber HUD adds
+  `Tails` and `Ambient weight` rows. Tests: 18 files / 210; typecheck/test/
+  build green.
 
 ### M3 delivered
 
@@ -255,14 +273,26 @@ Approved decisions:
 
 ## Next up
 
-1. **World Core v1** (current): Phases 0–2 and Phase 3 (slices 1–4) are done.
-   Next:
-   - Phase 4: invariant suite (I1–I12), CLI scenarios, HUD/docs, tag World
-     Core v1.0. Fire/thermal chemistry stays v1.1.
-2. **Then M4/M5/M6** on top of the locked world core (see
-   `simulation-v0.md` §10.1 and `world-core-v1.md` §11 for deferred items).
+1. **M4 — Shapes** (current): SVG spell board and planar-graph compiler
+   producing the same `SpellIR`.
+2. **M5 — Created Magic:** style schemas and palette evaluation in the
+   renderer (per-spell visual overrides layered on the thermal ramp/tails).
+   Pause after M5 to discuss the game's unique UI direction.
+3. **M6 — Arena** after that (see `simulation-v0.md` §10.1 and
+   `world-core-v1.md` §11 for deferred items; fire/thermal chemistry stays
+   v1.1).
 
 ## Session log
+
+- **2027-01-02 — World Core v1 Phase 4 (`b2b1af8`, tag `world-core-v1.0`):**
+  freeze & verify complete. New `invariants.test.ts` (12 tests I1–I12);
+  CLI `scenario` command (`packages/cli/src/scenario.ts`, `@arcane/sim`
+  dependency, 7 tests) with deterministic Fireball MT 20 / MT 0 scenarios,
+  timeout and cast-failure handling; TestChamber HUD `Tails`/`Ambient
+  weight`; `@types/node` in sim tsconfig for source-scan invariant; docs
+  updated (world-core spec/plan, simulation-v0 HUD/changelog, language-v0
+  CLI reference, README, PROGRESS). 191 → 210 tests (18 files); typecheck/
+  test/build green; code commit `b2b1af8` + docs commit; tag created.
 
 - **2027-01-01 — World Core v1 Phase 3.4 (`909f3b6`):** `bodyMotion.ts`
   sheds pure-element `TailParcel`s at the trailing edge instead of disk

@@ -1,9 +1,11 @@
 # World Core v1 — Plan & Decisions
 
-- **Status:** Approved 2027-01-01; Phases 0–2 complete (M3 closed, canon spec
-  written, sim pipeline backbone landed); Phase 3 complete (slices 1–4 done:
-  gravity/domain/body control, magicule pools/cycle/sampling, vertical
-  stratification, and physical tails); next is Phase 4 (freeze & verify)
+- **Status:** Approved 2027-01-01; Phases 0–4 complete (M3 closed, canon spec
+  written, sim pipeline backbone, gravity/domain/body control, magicule
+  pools/cycle/sampling, vertical stratification, physical tails, and freeze
+  & verify with invariant suite, CLI scenarios, and HUD); World Core v1.0
+  tagged `world-core-v1.0` on 2027-01-02; next is M4 Shapes, then M5 Created
+  Magic
 - **Goal:** Perfect the core world simulation and lock its rules so every future
   rule is an addition on a stable backbone.
 - **Source notes:** [`docs/notes/developers-musing.md`](../notes/developers-musing.md)
@@ -162,10 +164,28 @@ language/editor untouched. Landed as `f8238c8`:
 5. Fire/thermal physics (ignition threshold, spread, Air as oxidizer, Earth
    ash, smoke/gas, cooling) — **deferred to v1.1**.
 
-### Phase 4 — Freeze & verify
+### Phase 4 — Freeze & verify (done 2027-01-02)
 
-Invariant test suite, CLI scenarios, chamber/HUD updates, docs + changelog,
-then tag "World Core v1.0" and resume M4/M5/M6 on top of it.
+Landed as `b2b1af8` (code) plus docs/changelog and tag
+`world-core-v1.0`:
+
+- **Invariant suite:** `packages/sim/tests/invariants.test.ts` asserts
+  I1–I12 end-to-end (conservation, gravity everywhere, stratification and
+  thermal/tail orientation, domain control, binding floor, biome resets and
+  Chaos free-only, attraction cycle/recombination, bound-weighted pure
+  sampling, determinism + no-RNG/clock source scan, tail accounting/clamps,
+  canonical phase slots, compatibility + Fireball reference cast).
+- **CLI scenarios:** `scenario <spell.arcane>` in
+  `packages/cli/src/scenario.ts` runs a cast against the live `@arcane/sim`
+  world (100 MT cast budget, effects deferred to cast completion, steps
+  until bodies and tails clear or `--max-ticks`), with JSON/human output and
+  `@arcane/sim` added to the CLI package. Reference Fireball completes in
+  51 ticks (5.1 s) with 0 bodies/0 tails; `--mt 20` body removed at
+  `(68, 45)`, `--mt 0` ballistic at `(65.3403, 85.9454)`.
+- **HUD:** TestChamber adds live `Tails` and `Ambient weight` rows.
+- **Docs:** world-core changelog/status, simulation-v0 HUD, language-v0 CLI
+  reference, PROGRESS, README. Tests: 18 files / 210; typecheck/test/build
+  green. Resume M4 Shapes, then M5 Created Magic, on top of the frozen core.
 
 ## Phase tracker
 
@@ -175,5 +195,5 @@ then tag "World Core v1.0" and resume M4/M5/M6 on top of it.
 | Phase 1 | Rules canon `docs/spec/world-core-v1.md` | Done (`0478ebb`) |
 | Phase 2 | `@arcane/sim` phase-pipeline backbone | Done (`f8238c8`) |
 | Phase 3 | Locked laws in slices (v1: gravity/domain, magicule pools + cycle, stratification, tails) | Done — slices 1–4 (`7f62f0f`, `da0e817`, `f8e5411`, `909f3b6`) |
-| Phase 4 | Freeze & verify, docs, tag | Pending |
+| Phase 4 | Freeze & verify, docs, tag `world-core-v1.0` | Done (`b2b1af8`) |
 | v1.1 | Fire/thermal chemistry | Deferred |

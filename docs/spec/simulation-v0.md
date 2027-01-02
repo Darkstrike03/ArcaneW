@@ -487,7 +487,8 @@ chamber contract:
   last result. Selecting, creating, saving a copy of, or deleting the
   active spellbook entry also clears the last cast outcome (via
   `documentEpoch`) but keeps the running world and queued effects.
-- **HUD:** simulation time and tick, live body count, local density,
+- **HUD:** simulation time and tick, live body count, live tail count,
+  local density, ambient effective weight (`Simulation.ambientWeight`),
   domain range, local ambient bars (mix sampled at the caster, with
   element color swatches so dark colors stay legible).
 - **Chamber look (M2.1):** stable ambient mana is invisible on the black
@@ -523,6 +524,16 @@ these are absorbed by the approved **World Core v1** plan
 
 ## 11. Change log
 
+- **World Core v1 Phase 4 (2027-01-02, `b2b1af8`, tag `world-core-v1.0`):**
+  freeze & verify complete. New `packages/sim/tests/invariants.test.ts`
+  asserts I1–I12 across biomes/MT/compositions; CLI gains `scenario`
+  (`packages/cli/src/scenario.ts`, `@arcane/sim` dependency), casting
+  against the live sim with a 100 MT budget and reporting body snapshots,
+  remaining bodies/tails, grid totals, finiteness, and timeout. Reference
+  Fireball scenario completes in 51 ticks (5.1 s) with 0 bodies/0 tails
+  (`--mt 20`: removed at `(68, 45)`; `--mt 0`: ballistic at
+  `(65.3403, 85.9454)`). TestChamber HUD adds `Tails` and `Ambient weight`
+  rows. Tests: 18 files / 210.
 - **World Core v1 Phase 3.4 (2027-01-01):** physical tail parcels and
   renderer flicker are active (T-1–T-3; see `world-core-v1.md` §4.5).
   Surviving bodies emit pure-element `TailParcel`s at the trailing edge
